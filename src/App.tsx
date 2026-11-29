@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FileText, Printer, AlertCircle } from 'lucide-react';
+import {
+  Download,
+  FileText,
+  Printer,
+  AlertCircle,
+  FileCheck2,
+  ClipboardCheck,
+  ShieldCheck,
+  Compass,
+} from 'lucide-react';
 import { parseDossierMarkdown } from './lib/dossierParser';
 import { buildLaunchBrief, exportBriefToMarkdown } from './lib/launchBrief';
+import { buildRequiredDocuments } from './lib/founderPlaybook';
 import { CountryDossier, SectorName, SourceRef } from './lib/types';
 import { RouteControlBar } from './components/RouteControlBar';
 import { BriefOverviewStrip } from './components/BriefOverviewStrip';
@@ -9,11 +19,16 @@ import { BriefSections } from './components/BriefSections';
 import { VerifyFirstPanel } from './components/VerifyFirstPanel';
 import { DossierDrawer } from './components/DossierDrawer';
 import { ImportDossierModal } from './components/ImportDossierModal';
+import { DocumentsNeededView } from './components/DocumentsNeededView';
+import { PlaybookAndSecurityView } from './components/PlaybookAndSecurityView';
+import { AdvisorChatDrawer } from './components/AdvisorChatDrawer';
 
 interface RawDossierPayload {
   fileName: string;
   rawMarkdown: string;
 }
+
+type WorkspaceTab = 'brief' | 'documents' | 'checklist' | 'security';
 
 export default function App() {
   const [dossiers, setDossiers] = useState<CountryDossier[]>([]);
@@ -24,6 +39,7 @@ export default function App() {
   const [homeId, setHomeId] = useState<string>('tanzania');
   const [targetId, setTargetId] = useState<string>('zambia');
   const [sector, setSector] = useState<SectorName>('Agritech');
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<WorkspaceTab>('brief');
 
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [aiModel, setAiModel] = useState<string | null>(null);
@@ -35,6 +51,7 @@ export default function App() {
   const [highlightedSource, setHighlightedSource] = useState<SourceRef | null>(null);
 
   const [importOpen, setImportOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -52,15 +69,16 @@ export default function App() {
         throw new Error(`Server returned ${res.status} while reading africa-regulatory/`);
       }
       const data = (await res.json()) as { dossiers: RawDossierPayload[] };
-      const parsed = data.dossiers.map((item) =>
-        parseDossierMarkdown(item.rawMarkdown, item.fileName),
-      );
+      const parsed = data.dossiers
+        .map((item) => parseDossierMarkdown(item.rawMarkdown, item.fileName))
+        .sort((a, b) => a.countryName.localeCompare(b.countryName));
 
       setDossiers((prev) => {
-        // Keep any user-imported dossiers that aren't on disk
         const diskIds = new Set(parsed.map((p) => p.id));
         const customOnly = prev.filter((p) => !diskIds.has(p.id));
-        return [...parsed, ...customOnly];
+        return [...parsed, ...customOnly].sort((a, b) =>
+          a.countryName.localeCompare(b.countryName),
+        );
       });
 
       if (parsed.length > 0) {
@@ -95,7 +113,6 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Reset AI summary when route or sector changes
   useEffect(() => {
     setAiSummary(null);
     setAiModel(null);
@@ -116,6 +133,11 @@ export default function App() {
     return buildLaunchBrief(homeDossier, targetDossier, sector);
   }, [homeDossier, targetDossier, sector]);
 
+  const requiredDocsCount = useMemo(
+    () => (brief ? buildRequiredDocuments(brief).length : 0),
+    [brief],
+  );
+
   const handleSwapCountries = () => {
     setHomeId(targetId);
     setTargetId(homeId);
@@ -127,7 +149,20 @@ export default function App() {
     setDrawerOpen(true);
   };
 
-  const handleImportFiles = (items: RawDossierPayload[]) => {
+  const handleImportFiles = async (items: RawDossierPayload[], saveToDisk: boolean) => {
+    if (saveToDisk) {
+      const res = await fetch('/api/dossiers/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files: items }),
+      });
+      if (!res.ok) {
+        const errPayload = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errPayload.error || `Failed to save dossier to disk (${res.status})`);
+      }
+      await fetchDiskDossiers(true);
+    }
+
     const newlyParsed = items.map((item) =>
       parseDossierMarkdown(item.rawMarkdown, item.fileName),
     );
@@ -249,18 +284,27 @@ export default function App() {
             aria-label="Primary navigation"
             className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
           >
-            <a
-              href="#regulators"
-              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceTab('brief')}
+              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Launch Brief
-            </a>
-            <a
-              href="#verify-first"
-              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceTab('documents')}
+              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Verify Flags
-            </a>
+              Documents
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceTab('checklist')}
+              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Playbook
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -272,12 +316,6 @@ export default function App() {
             >
               Source Dossiers
             </button>
-            <a
-              href="#methodology"
-              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Methodology
-            </a>
           </nav>
 
           <div className="relative shrink-0" ref={exportMenuRef}>
@@ -321,7 +359,7 @@ export default function App() {
         </div>
       </header>
 
-      <main id="top" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main id="top" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         {/* Hero Title & Context */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
@@ -334,7 +372,7 @@ export default function App() {
                 : 'Cross-Border Regulatory & Tax Launch Brief'}
             </h1>
             <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-              Side-by-side regulatory path, compliance steps, tax deltas, language shift, regional bloc corridor, and automated dossier error flags—every figure linked to its exact source line.
+              Side-by-side regulators, compliance steps, tax deltas, required documents, launch playbooks, security readiness, and automated dossier audits.
             </p>
           </div>
 
@@ -380,8 +418,75 @@ export default function App() {
           onSectorChange={setSector}
           onOpenImport={() => setImportOpen(true)}
           onRefreshDisk={() => fetchDiskDossiers(true)}
+          onOpenChat={() => setChatOpen(true)}
           isRefreshing={refreshing}
         />
+
+        {/* Workspace View Switcher */}
+        {brief && (
+          <div
+            role="tablist"
+            aria-label="Founder workspace sections"
+            className="no-print flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-xl"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkspaceTab === 'brief'}
+              onClick={() => setActiveWorkspaceTab('brief')}
+              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeWorkspaceTab === 'brief'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Launch Brief &amp; Audit ({brief.verifyFlags.length})</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkspaceTab === 'documents'}
+              onClick={() => setActiveWorkspaceTab('documents')}
+              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeWorkspaceTab === 'documents'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Documents Needed ({requiredDocsCount})</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkspaceTab === 'checklist'}
+              onClick={() => setActiveWorkspaceTab('checklist')}
+              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeWorkspaceTab === 'checklist'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Checklist &amp; Playbook</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkspaceTab === 'security'}
+              onClick={() => setActiveWorkspaceTab('security')}
+              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeWorkspaceTab === 'security'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Security &amp; Vulnerability</span>
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
@@ -411,23 +516,47 @@ export default function App() {
               </div>
             )}
 
-            <BriefOverviewStrip
-              brief={brief}
-              aiSummary={aiSummary}
-              aiModel={aiModel}
-              aiLoading={aiLoading}
-              aiError={aiError}
-              onGenerateAiSummary={handleGenerateAiSummary}
-              onInspectSource={handleInspectSource}
-            />
+            {activeWorkspaceTab === 'brief' && (
+              <div className="space-y-8">
+                <BriefOverviewStrip
+                  brief={brief}
+                  aiSummary={aiSummary}
+                  aiModel={aiModel}
+                  aiLoading={aiLoading}
+                  aiError={aiError}
+                  onGenerateAiSummary={handleGenerateAiSummary}
+                  onInspectSource={handleInspectSource}
+                />
 
-            <BriefSections brief={brief} onInspectSource={handleInspectSource} />
+                <BriefSections brief={brief} onInspectSource={handleInspectSource} />
 
-            <VerifyFirstPanel
-              flags={brief.verifyFlags}
-              activeSector={brief.sector}
-              onInspectSource={handleInspectSource}
-            />
+                <VerifyFirstPanel
+                  flags={brief.verifyFlags}
+                  activeSector={brief.sector}
+                  onInspectSource={handleInspectSource}
+                />
+              </div>
+            )}
+
+            {activeWorkspaceTab === 'documents' && (
+              <DocumentsNeededView brief={brief} onInspectSource={handleInspectSource} />
+            )}
+
+            {activeWorkspaceTab === 'checklist' && (
+              <PlaybookAndSecurityView
+                mode="checklist"
+                brief={brief}
+                onInspectSource={handleInspectSource}
+              />
+            )}
+
+            {activeWorkspaceTab === 'security' && (
+              <PlaybookAndSecurityView
+                mode="security"
+                brief={brief}
+                onInspectSource={handleInspectSource}
+              />
+            )}
 
             {/* Methodology */}
             <section
@@ -449,9 +578,9 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white py-5 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
           <p>
-            Planning reference only — dossiers and launch briefs are not legal, tax, or financial advice. Verify each item with the named authority before commitment.
+            Planning reference only — dossiers, playbooks, and launch briefs are not legal, tax, or financial advice. Verify each item with the named authority before commitment.
           </p>
-          <p className="font-mono shrink-0">Source: africa-regulatory/*.md</p>
+          <p className="font-mono shrink-0">Source: africa-regulatory/*.md · playbooks/*.md</p>
         </div>
       </footer>
 
@@ -470,8 +599,25 @@ export default function App() {
 
       <ImportDossierModal
         isOpen={importOpen}
+        dossiers={dossiers}
+        homeId={homeId}
+        targetId={targetId}
         onClose={() => setImportOpen(false)}
+        onRefreshDisk={() => fetchDiskDossiers(true)}
+        onSelectHome={setHomeId}
+        onSelectTarget={setTargetId}
+        onInspectFile={(fileName) => {
+          setDrawerFile(fileName);
+          setHighlightedSource(null);
+          setDrawerOpen(true);
+        }}
         onImportFiles={handleImportFiles}
+      />
+
+      <AdvisorChatDrawer
+        isOpen={chatOpen}
+        brief={brief}
+        onClose={() => setChatOpen(false)}
       />
     </div>
   );

@@ -1,0 +1,355 @@
+import { useEffect, useRef, useState } from 'react';
+import { X, Send, Trash2, MessageSquare, Loader2, AlertCircle } from 'lucide-react';
+import { LaunchBrief } from '../lib/types';
+
+export type ChatRoleKey = 'general' | 'fast' | 'interactive' | 'deep';
+
+interface ChatRoleOption {
+  key: ChatRoleKey;
+  label: string;
+  model: string;
+  description: string;
+}
+
+const ROLE_OPTIONS: ChatRoleOption[] = [
+  {
+    key: 'general',
+    label: 'Launch Advisor',
+    model: 'gemini-4-hydrogen',
+    description: 'General cross-border guidance & plain-English explanations',
+  },
+  {
+    key: 'fast',
+    label: 'Fast Lookup',
+    model: 'gemini-3.1-flash-lite',
+    description: 'Quick tax rates, document names & bloc answers',
+  },
+  {
+    key: 'interactive',
+    label: 'Playbook Architect',
+    model: 'gemini-4-neon',
+    description: 'Complex launch sequencing, checklists & data pipelines',
+  },
+  {
+    key: 'deep',
+    label: 'Deep Audit & Security',
+    model: 'gemini-4-carbon',
+    description: 'Deep reasoning on Verify-First contradictions & security',
+  },
+];
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+  modelUsed?: string;
+  roleLabel?: string;
+}
+
+interface AdvisorChatDrawerProps {
+  isOpen: boolean;
+  brief: LaunchBrief | null;
+  onClose: () => void;
+}
+
+export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerProps) {
+  const [selectedRole, setSelectedRole] = useState<ChatRoleKey>('general');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen && threadEndRef.current) {
+      threadEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [isOpen, messages, sending]);
+
+  if (!isOpen) return null;
+
+  const activeRoleCfg = ROLE_OPTIONS.find((r) => r.key === selectedRole) || ROLE_OPTIONS[0];
+
+  const starterPrompts = brief
+    ? [
+        `What documents do I need first to launch ${brief.sector} from ${brief.home.countryName} into ${brief.target.countryName}?`,
+        `Explain the top Verify-First dossier errors between ${brief.home.fileName} and ${brief.target.fileName}.`,
+        `How do the ${brief.blocs.corridorSummary} bloc rules affect cross-border operations?`,
+      ]
+    : ['How do I compare two country dossiers?'];
+
+  const buildContextPayload = () => {
+    if (!brief) return {};
+    return {
+      route: `${brief.home.countryName} (${brief.home.fileName}) -> ${brief.target.countryName} (${brief.target.fileName})`,
+      sector: brief.sector,
+      regulators: brief.regulators.map((r) => ({
+        role: r.role,
+        home: `${r.homeName} [${r.homeSource.file} ${r.homeSource.section} L${r.homeSource.line}]`,
+        target: `${r.targetName} [${r.targetSource.file} ${r.targetSource.section} L${r.targetSource.line}]`,
+      })),
+      complianceStepsTarget: brief.compliance.targetSteps,
+      taxes: {
+        corporateTax: `${brief.taxes.corporateTax.homeRaw} -> ${brief.taxes.corporateTax.targetRaw} (${brief.taxes.corporateTax.deltaSummary})`,
+        vat: `${brief.taxes.vat.homeRaw} -> ${brief.taxes.vat.targetRaw} (${brief.taxes.vat.deltaSummary})`,
+      },
+      languages: {
+        home: brief.languages.homeOfficial.value,
+        target: brief.languages.targetOfficial.value,
+        impact: brief.languages.operationalImpact,
+      },
+      blocs: {
+        home: brief.blocs.homeBlocs.value,
+        target: brief.blocs.targetBlocs.value,
+        shared: brief.blocs.sharedBlocs,
+        corridor: brief.blocs.corridorSummary,
+      },
+      verifyFlags: brief.verifyFlags.slice(0, 8).map((f) => ({
+        severity: f.severity,
+        source: `${f.source.file} ${f.source.section} L${f.source.line}`,
+        title: f.title,
+        recommendation: f.recommendation,
+      })),
+    };
+  };
+
+  const sendMessage = async (textToSend: string) => {
+    const trimmed = textToSend.trim();
+    if (!trimmed || sending) return;
+
+    setError(null);
+    const userMsg: ChatMessage = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      text: trimmed,
+    };
+
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setInput('');
+    setSending(true);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: selectedRole,
+          messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
+          briefContext: buildContextPayload(),
+        }),
+      });
+
+      const data = (await res.json()) as {
+        reply?: string;
+        model?: string;
+        roleLabel?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.reply) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `model-${Date.now()}`,
+          role: 'model',
+          text: data.reply!,
+          modelUsed: data.model || activeRoleCfg.model,
+          roleLabel: data.roleLabel || activeRoleCfg.label,
+        },
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reach advisor');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Gemini cross-border regulatory advisor chat"
+      className="no-print fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]"
+    >
+      <div className="w-full max-w-xl bg-white h-full border-l border-slate-200 flex flex-col shadow-xl">
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <MessageSquare className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-slate-900 truncate">
+                Regulatory &amp; Launch Advisor
+              </h2>
+              <p className="text-xs text-slate-500 truncate">
+                {brief
+                  ? `Grounded in ${brief.home.fileName} → ${brief.target.fileName} (${brief.sector})`
+                  : 'Grounded in loaded country dossiers'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessages([]);
+                  setError(null);
+                }}
+                aria-label="Clear conversation history"
+                title="Clear conversation"
+                className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close advisor chat"
+              className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Role & Model Selector */}
+        <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 space-y-2">
+          <div className="flex items-center justify-between text-xs text-slate-600">
+            <span className="font-medium">Advisor Role &amp; Model</span>
+            <span className="font-mono text-slate-500">{activeRoleCfg.model}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {ROLE_OPTIONS.map((opt) => {
+              const active = opt.key === selectedRole;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setSelectedRole(opt.key)}
+                  className={`px-3 py-2 text-left rounded-lg border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-white border-emerald-700 text-slate-900 shadow-xs'
+                      : 'bg-white/60 border-slate-200 text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <p className="text-xs font-semibold truncate">{opt.label}</p>
+                  <p className="text-[11px] font-mono text-slate-500 truncate">{opt.model}</p>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-slate-500">{activeRoleCfg.description}</p>
+        </div>
+
+        {/* Scrollable Message Thread */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {messages.length === 0 ? (
+            <div className="space-y-4 py-4">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Ask multi-turn questions about regulators, documents needed, tax deltas, language shifts, or security/audit gaps for your active route.
+              </p>
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-slate-500">Suggested questions</p>
+                {starterPrompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => sendMessage(prompt)}
+                    className="w-full text-left p-3 text-xs text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex flex-col ${
+                  msg.role === 'user' ? 'items-end' : 'items-start'
+                }`}
+              >
+                <div
+                  className={`max-w-[90%] rounded-xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                    msg.role === 'user'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-50 border border-slate-200 text-slate-800'
+                  }`}
+                >
+                  {msg.text}
+                </div>
+                {msg.role === 'model' && msg.modelUsed && (
+                  <span className="mt-1 text-[11px] font-mono text-slate-400">
+                    {msg.roleLabel} · {msg.modelUsed}
+                  </span>
+                )}
+              </div>
+            ))
+          )}
+
+          {sending && (
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" aria-hidden="true" />
+              <span>Consulting {activeRoleCfg.model}...</span>
+            </div>
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div ref={threadEndRef} />
+        </div>
+
+        {/* Composer */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            sendMessage(input);
+          }}
+          className="p-4 border-t border-slate-200 bg-white flex items-end gap-2"
+        >
+          <label htmlFor="advisor-chat-input" className="sr-only">
+            Ask a regulatory or launch question
+          </label>
+          <textarea
+            id="advisor-chat-input"
+            rows={2}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage(input);
+              }
+            }}
+            placeholder="Ask about permits, documents, Verify-First flags, or tax setup..."
+            className="flex-1 p-2.5 border border-slate-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-700"
+          />
+          <button
+            type="submit"
+            disabled={sending || !input.trim()}
+            aria-label="Send message"
+            className="h-10 px-4 inline-flex items-center gap-1.5 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Send</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

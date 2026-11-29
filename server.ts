@@ -9,6 +9,46 @@ dotenv.config();
 
 const PORT = 3000;
 const DOSSIER_DIR = path.resolve(process.cwd(), 'africa-regulatory');
+const PLAYBOOK_DIR = path.resolve(process.cwd(), 'playbooks');
+
+type ChatRoleKey = 'general' | 'fast' | 'interactive' | 'deep';
+
+const CHAT_ROLE_CONFIG: Record<
+  ChatRoleKey,
+  { model: string; label: string; instruction: string }
+> = {
+  general: {
+    model: 'gemini-4-hydrogen',
+    label: 'Cross-Border Launch Advisor',
+    instruction:
+      'You are the Cross-Border Launch Advisor for non-lawyer startup founders expanding across Africa. ' +
+      'Give practical, plain-language answers grounded strictly in the provided country dossier context, citing filenames and sections (e.g., tanzania.md §5, zambia.md §1). ' +
+      'Never invent tax rates, fees, or statutory agency names not present in the context.',
+  },
+  fast: {
+    model: 'gemini-3.1-flash-lite',
+    label: 'Fast Dossier & Document Lookup',
+    instruction:
+      'You are a fast regulatory lookup assistant. Answer concisely in crisp bullet points using only the provided dossier context, ' +
+      'citing source filenames and section numbers for every figure, document, and regulator.',
+  },
+  interactive: {
+    model: 'gemini-4-neon',
+    label: 'Playbook & Architecture Architect',
+    instruction:
+      'You are a Startup Launch & Technical Playbook Architect. Help founders sequence incorporation, licensing, required documents, ' +
+      'tax/VAT setup, and compliance data pipelines based strictly on the provided dossier context and launch checklist. ' +
+      'Clearly separate confirmed dossier facts from items marked for local verification.',
+  },
+  deep: {
+    model: 'gemini-4-carbon',
+    label: 'Deep Audit & Security Reviewer',
+    instruction:
+      'You are a Senior Regulatory & Security Whitehacking Auditor. Perform deep reasoning on dossier contradictions (Verify-First flags), ' +
+      'regional bloc overlaps, data-protection readiness, API/IDOR risks, and cross-border legal pitfalls using the supplied context. ' +
+      'Cite exact dossier lines/sections and state concrete remediation steps without fabricating external statistics.',
+  },
+};
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -25,21 +65,53 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+function sanitizeDossierFilename(input: string): string | null {
+  const base = path.basename(input.trim()).toLowerCase().replace(/\s+/g, '-');
+  if (!/^[a-z0-9][a-z0-9-_]*\.md$/.test(base)) {
+    return null;
+  }
+  if (base.startsWith('_') || base === 'readme.md') {
+    return null;
+  }
+  return base;
+}
+
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   // Read all *.md country dossiers directly from africa-regulatory/
   app.get('/api/dossiers', async (_req, res) => {
     try {
       const entries = await fs.readdir(DOSSIER_DIR, { withFileTypes: true });
-      const mdFiles = entries
+      const allMd = entries
         .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.md'))
         .map((e) => e.name)
         .sort();
 
+      const countryFiles = allMd.filter(
+        (name) => !name.startsWith('_') && name.toLowerCase() !== 'readme.md',
+      );
+      const templateFiles = allMd.filter(
+        (name) => name.startsWith('_') || name.toLowerCase() === 'readme.md',
+      );
+
       const dossiers = await Promise.all(
-        mdFiles.map(async (fileName) => {
+        countryFiles.map(async (fileName) => {
+          const fullPath = path.join(DOSSIER_DIR, fileName);
+          const stat = await fs.stat(fullPath);
+          const rawMarkdown = await fs.readFile(fullPath, 'utf-8');
+          return {
+            fileName,
+            rawMarkdown,
+            sizeBytes: stat.size,
+            updatedAt: stat.mtime.toISOString(),
+          };
+        }),
+      );
+
+      const templates = await Promise.all(
+        templateFiles.map(async (fileName) => {
           const fullPath = path.join(DOSSIER_DIR, fileName);
           const rawMarkdown = await fs.readFile(fullPath, 'utf-8');
           return { fileName, rawMarkdown };
@@ -50,9 +122,76 @@ async function startServer() {
         directory: 'africa-regulatory',
         count: dossiers.length,
         dossiers,
+        templates,
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to read dossier directory';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Save uploaded .md dossiers into africa-regulatory/ on disk
+  app.post('/api/dossiers/upload', async (req, res) => {
+    try {
+      const { files } = req.body as {
+        files?: Array<{ fileName?: string; rawMarkdown?: string }>;
+      };
+      if (!Array.isArray(files) || files.length === 0) {
+        res.status(400).json({ error: 'Provide at least one markdown file to save.' });
+        return;
+      }
+
+      const saved: string[] = [];
+      for (const item of files) {
+        if (!item.fileName || typeof item.rawMarkdown !== 'string' || !item.rawMarkdown.trim()) {
+          res.status(400).json({ error: 'Each file requires a valid fileName and non-empty markdown content.' });
+          return;
+        }
+        const safeName = sanitizeDossierFilename(item.fileName);
+        if (!safeName) {
+          res.status(400).json({
+            error: `Invalid dossier filename "${item.fileName}". Use lowercase letters, numbers, hyphens, and .md extension.`,
+          });
+          return;
+        }
+        const targetPath = path.join(DOSSIER_DIR, safeName);
+        await fs.writeFile(targetPath, item.rawMarkdown, 'utf-8');
+        saved.push(safeName);
+      }
+
+      res.json({ savedCount: saved.length, savedFiles: saved });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to save dossier file';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Read project playbook & security assessment template files
+  app.get('/api/playbooks', async (_req, res) => {
+    try {
+      const exists = await fs
+        .access(PLAYBOOK_DIR)
+        .then(() => true)
+        .catch(() => false);
+      if (!exists) {
+        res.json({ playbooks: [] });
+        return;
+      }
+      const entries = await fs.readdir(PLAYBOOK_DIR, { withFileTypes: true });
+      const mdFiles = entries
+        .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.md'))
+        .map((e) => e.name)
+        .sort();
+
+      const playbooks = await Promise.all(
+        mdFiles.map(async (fileName) => {
+          const rawMarkdown = await fs.readFile(path.join(PLAYBOOK_DIR, fileName), 'utf-8');
+          return { fileName, rawMarkdown };
+        }),
+      );
+      res.json({ playbooks });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to read playbooks';
       res.status(500).json({ error: message });
     }
   });
@@ -94,6 +233,73 @@ async function startServer() {
       const message = error instanceof Error ? error.message : 'Failed to generate AI summary';
       const status = message.includes('not configured') ? 503 : 500;
       res.status(status).json({ error: message });
+    }
+  });
+
+  // Multi-turn Gemini Advisory Chatbot with role & model tier routing
+  app.post('/api/chat', async (req, res) => {
+    try {
+      const {
+        role = 'general',
+        messages,
+        briefContext,
+      } = req.body as {
+        role?: ChatRoleKey;
+        messages?: Array<{ role: 'user' | 'model'; text: string }>;
+        briefContext?: unknown;
+      };
+
+      if (!Array.isArray(messages) || messages.length === 0) {
+        res.status(400).json({ error: 'At least one chat message is required.' });
+        return;
+      }
+
+      const roleCfg = CHAT_ROLE_CONFIG[role] || CHAT_ROLE_CONFIG.general;
+      const ai = getGeminiClient();
+
+      const contents = messages.map((m) => ({
+        role: m.role === 'model' ? 'model' : 'user',
+        parts: [{ text: String(m.text || '') }],
+      }));
+
+      const groundedInstruction = `${roleCfg.instruction}\n\nActive Cross-Border Launch Context (JSON):\n${JSON.stringify(briefContext ?? {}, null, 2)}`;
+
+      const response = await ai.models.generateContent({
+        model: roleCfg.model,
+        contents,
+        config: {
+          systemInstruction: groundedInstruction,
+        },
+      });
+
+      const reply = response.text?.trim();
+      if (!reply) {
+        res.status(502).json({ error: 'The advisor model returned an empty reply.' });
+        return;
+      }
+
+      res.json({
+        reply,
+        model: roleCfg.model,
+        roleLabel: roleCfg.label,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Chat request failed';
+      const lower = message.toLowerCase();
+      if (lower.includes('not configured') || lower.includes('api_key_invalid') || lower.includes('403')) {
+        res.status(503).json({
+          error: 'Gemini API key is missing or invalid. Configure GEMINI_API_KEY in Settings > Secrets.',
+        });
+        return;
+      }
+      if (lower.includes('resource_exhausted') || lower.includes('429')) {
+        res.status(429).json({
+          error:
+            'Quota or paid-tier access reached for this model. Try switching to General (gemini-4-hydrogen) or Fast Lookup (gemini-3.1-flash-lite), or select a billing-enabled key in Settings > Secrets.',
+        });
+        return;
+      }
+      res.status(500).json({ error: message });
     }
   });
 

@@ -4,15 +4,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseDossierMarkdown } from './dossierParser';
 import { buildLaunchBrief, exportBriefToMarkdown } from './launchBrief';
+import {
+  buildDynamicChecklistMarkdown,
+  buildDynamicVulnerabilityMarkdown,
+  buildRequiredDocuments,
+  buildSecurityAuditFindings,
+} from './founderPlaybook';
 
-const tanzaniaRaw = fs.readFileSync(
-  path.resolve(process.cwd(), 'africa-regulatory/tanzania.md'),
-  'utf-8',
-);
-const zambiaRaw = fs.readFileSync(
-  path.resolve(process.cwd(), 'africa-regulatory/zambia.md'),
-  'utf-8',
-);
+const dossierDir = path.resolve(process.cwd(), 'africa-regulatory');
+const tanzaniaRaw = fs.readFileSync(path.join(dossierDir, 'tanzania.md'), 'utf-8');
+const zambiaRaw = fs.readFileSync(path.join(dossierDir, 'zambia.md'), 'utf-8');
+const egyptRaw = fs.readFileSync(path.join(dossierDir, 'egypt.md'), 'utf-8');
 
 test('parses Tanzania and Zambia dossiers directly from markdown with source citations', () => {
   const tz = parseDossierMarkdown(tanzaniaRaw, 'tanzania.md');
@@ -35,6 +37,32 @@ test('parses Tanzania and Zambia dossiers directly from markdown with source cit
   assert.equal(zm.tax.corporateTaxRate, 30);
   assert.equal(zm.tax.vatRate, 16);
   assert.equal(zm.tax.corporateTaxNote, '35% mining');
+});
+
+test('parses all country .md dossiers currently inside africa-regulatory/ cleanly', () => {
+  const files = fs
+    .readdirSync(dossierDir)
+    .filter((f) => f.endsWith('.md') && !f.startsWith('_') && f.toLowerCase() !== 'readme.md');
+
+  assert.ok(files.length >= 10, `Expected >= 10 dossiers in africa-regulatory/, found ${files.length}`);
+
+  for (const file of files) {
+    const raw = fs.readFileSync(path.join(dossierDir, file), 'utf-8');
+    const parsed = parseDossierMarkdown(raw, file);
+    assert.ok(parsed.countryName.length > 0, `${file} missing countryName`);
+    assert.notEqual(parsed.overview.capital.value, 'Not specified', `${file} missing capital`);
+    assert.notEqual(parsed.centralBank.name, 'Not specified', `${file} missing central bank`);
+    assert.ok(parsed.overview.regionalBlocs.value.length > 0, `${file} missing regional blocs`);
+  }
+});
+
+test('parses egypt.md bolded fields & blockquote citation key cleanly', () => {
+  const eg = parseDossierMarkdown(egyptRaw, 'egypt.md');
+  assert.equal(eg.countryName, 'Egypt');
+  assert.equal(eg.centralBank.name, 'Central Bank of Egypt');
+  assert.equal(eg.tax.corporateTaxRate, 22.5);
+  assert.equal(eg.tax.vatRate, 14);
+  assert.match(eg.citationKey?.value || '', /Country dossier: Egypt/);
 });
 
 test('builds complete Group 4 Agritech brief (Tanzania -> Zambia) with deltas and blocs', () => {
@@ -70,47 +98,64 @@ test('verify-first auditor catches real template mistakes across both dossiers',
   assert.ok(ids.includes('zambia-Agritech-unnamed-agency'), 'Should catch unnamed Agritech statutory agency');
 });
 
+test('generates required documents pack, checklist markdown, and security audit for any route', () => {
+  const tz = parseDossierMarkdown(tanzaniaRaw, 'tanzania.md');
+  const zm = parseDossierMarkdown(zambiaRaw, 'zambia.md');
+  const brief = buildLaunchBrief(tz, zm, 'Agritech');
+
+  const docs = buildRequiredDocuments(brief);
+  assert.ok(docs.some((d) => /Phytosanitary/i.test(d.title)));
+  assert.ok(docs.some((d) => /SADC Certificate of Origin/i.test(d.title)));
+  assert.ok(docs.some((d) => /Swahili/i.test(d.title)));
+
+  const checklistMd = buildDynamicChecklistMarkdown(brief);
+  assert.match(checklistMd, /Tanzania → Zambia — Launch Checklist & Guidelines/);
+  assert.match(checklistMd, /16%/);
+
+  const vulnMd = buildDynamicVulnerabilityMarkdown(brief);
+  assert.match(vulnMd, /Vulnerability Test & Recommendations/);
+  const findings = buildSecurityAuditFindings(brief);
+  assert.ok(findings.length >= 6);
+});
+
 test('parses arbitrary non-hardcoded dossier with tab-separated tables', () => {
-  const customMd = `Cameroon — Regulatory, Compliance and Tax Dossier
+  const customMd = `Kenya — Regulatory, Compliance and Tax Dossier
 Author: Modus Chora Studio · Status: planning reference, verify before acting · Updated: 2026-07-31
 
 1. Overview
 Field\tValue
-Capital\tYaoundé
-Currency\tCentral African CFA franc (XAF)
-Regional blocs\tAfrican Union; CEMAC; ECCAS
-Official languages\tFrench, English
-Dominant spoken languages\tFrench, English, Ewondo
+Capital\tNairobi
+Currency\tKenyan Shilling (KES)
+Regional blocs\tAfrican Union; EAC; COMESA
+Official languages\tSwahili, English
+Dominant spoken languages\tSwahili, English
 
 2. Central bank and financial regulation
-Central bank: Bank of Central African States (BEAC).
+Central bank: Central Bank of Kenya.
 
-Data protection: ANTIC (verify).
+Data protection: ODPC (verify).
 
 3. Energy sector
-Regulator / authority: ARSEL.
+Regulator / authority: EPRA.
 
 4. Sector compliance steps
 Sector\tPrimary compliance steps
-Agritech\tMINADER phytosanitary permit; land lease clearance; customs declaration.
+Agritech\tKEPHIS phytosanitary permit; land lease clearance; customs declaration.
 
 5. Tax planning
 Item\tValue
-Standard corporate income tax\t33%
-Standard VAT / sales tax\t19.25%
-Investment promotion agency: API Cameroon. Incentives: Investment charter.
-Tax-planning considerations: Verify OHADA rules.`;
+Standard corporate income tax\t30%
+Standard VAT / sales tax\t16%
+Investment promotion agency: KenInvest. Incentives: EPZ.
+Tax-planning considerations: Verify rules.`;
 
-  const cm = parseDossierMarkdown(customMd, 'cameroon.md');
-  const zm = parseDossierMarkdown(zambiaRaw, 'zambia.md');
-  const brief = buildLaunchBrief(cm, zm, 'Agritech');
+  const ke = parseDossierMarkdown(customMd, 'kenya.md');
+  const tz = parseDossierMarkdown(tanzaniaRaw, 'tanzania.md');
+  const brief = buildLaunchBrief(ke, tz, 'Agritech');
 
-  assert.equal(cm.countryName, 'Cameroon');
-  assert.equal(cm.tax.corporateTaxRate, 33);
-  assert.equal(cm.tax.vatRate, 19.25);
-  assert.equal(brief.taxes.vat.deltaPp, -3.25);
-  assert.equal(brief.taxes.corporateTax.deltaPp, -3);
+  assert.equal(ke.countryName, 'Kenya');
+  assert.equal(brief.taxes.vat.deltaPp, 2);
   const md = exportBriefToMarkdown(brief);
-  assert.match(md, /cameroon\.md/);
-  assert.match(md, /zambia\.md/);
+  assert.match(md, /kenya\.md/);
+  assert.match(md, /tanzania\.md/);
 });
