@@ -29,13 +29,13 @@ const ROLE_OPTIONS: ChatRoleOption[] = [
   {
     key: 'interactive',
     label: 'Playbook Architect',
-    model: 'gemini-4-neon',
+    model: 'gemini-4-hydrogen (High Thinking)',
     description: 'Complex launch sequencing, checklists & data pipelines',
   },
   {
     key: 'deep',
     label: 'Deep Audit & Security',
-    model: 'gemini-4-carbon',
+    model: 'gemini-4-hydrogen (Deep XHigh)',
     description: 'Deep reasoning on Verify-First contradictions & security',
   },
 ];

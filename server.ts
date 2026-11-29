@@ -20,10 +20,11 @@ const FORMATTING_DIRECTIVE =
 
 const CHAT_ROLE_CONFIG: Record<
   ChatRoleKey,
-  { model: string; label: string; instruction: string }
+  { model: string; thinkingLevel?: ThinkingLevel; label: string; instruction: string }
 > = {
   general: {
     model: 'gemini-4-hydrogen',
+    thinkingLevel: ThinkingLevel.LOW,
     label: 'Cross-Border Launch Advisor',
     instruction:
       'You are the Cross-Border Launch Advisor for non-lawyer startup founders expanding across Africa. ' +
@@ -40,7 +41,8 @@ const CHAT_ROLE_CONFIG: Record<
       FORMATTING_DIRECTIVE,
   },
   interactive: {
-    model: 'gemini-4-neon',
+    model: 'gemini-4-hydrogen',
+    thinkingLevel: ThinkingLevel.HIGH,
     label: 'Playbook & Architecture Architect',
     instruction:
       'You are a Startup Launch & Technical Playbook Architect. Help founders sequence incorporation, licensing, required documents, ' +
@@ -49,7 +51,8 @@ const CHAT_ROLE_CONFIG: Record<
       FORMATTING_DIRECTIVE,
   },
   deep: {
-    model: 'gemini-4-carbon',
+    model: 'gemini-4-hydrogen',
+    thinkingLevel: ThinkingLevel.XHIGH,
     label: 'Deep Audit & Security Reviewer',
     instruction:
       'You are a Senior Regulatory & Security Whitehacking Auditor. Perform deep reasoning on dossier contradictions (Verify-First flags), ' +
@@ -250,9 +253,15 @@ function extractFriendlyError(error: unknown): { status: number; message: string
   return { status: 500, message: extracted };
 }
 
-function isTransientUnavailable(error: unknown): boolean {
+function shouldFallbackToLite(error: unknown): boolean {
   const raw = (error instanceof Error ? error.message : String(error || '')).toLowerCase();
-  return raw.includes('503') || raw.includes('unavailable') || raw.includes('high demand');
+  return (
+    raw.includes('503') ||
+    raw.includes('unavailable') ||
+    raw.includes('high demand') ||
+    raw.includes('429') ||
+    raw.includes('resource_exhausted')
+  );
 }
 
   // Plain-language executive brief summary strictly grounded in parsed dossier facts
@@ -285,7 +294,7 @@ function isTransientUnavailable(error: unknown): boolean {
           },
         });
       } catch (primaryErr) {
-        if (!isTransientUnavailable(primaryErr)) throw primaryErr;
+        if (!shouldFallbackToLite(primaryErr)) throw primaryErr;
         usedModel = 'gemini-3.1-flash-lite';
         response = await ai.models.generateContent({
           model: usedModel,
@@ -341,10 +350,15 @@ function isTransientUnavailable(error: unknown): boolean {
         response = await ai.models.generateContent({
           model: usedModel,
           contents,
-          config: { systemInstruction: groundedInstruction },
+          config: {
+            systemInstruction: groundedInstruction,
+            ...(roleCfg.thinkingLevel
+              ? { thinkingConfig: { thinkingLevel: roleCfg.thinkingLevel } }
+              : {}),
+          },
         });
       } catch (primaryErr) {
-        if (!isTransientUnavailable(primaryErr) || usedModel === 'gemini-3.1-flash-lite') {
+        if (!shouldFallbackToLite(primaryErr) || usedModel === 'gemini-3.1-flash-lite') {
           throw primaryErr;
         }
         usedModel = 'gemini-3.1-flash-lite';
