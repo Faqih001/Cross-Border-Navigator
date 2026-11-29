@@ -293,7 +293,16 @@ export default function App() {
 
   const handleDownloadMarkdown = () => {
     if (!brief) return;
-    const md = exportBriefToMarkdown(brief, aiSummary);
+    let verifiedFlags: Record<string, { verified: boolean; note: string }> | undefined;
+    try {
+      const saved = localStorage.getItem(`cbn-verified:${brief.home.id}:${brief.target.id}`);
+      if (saved) {
+        verifiedFlags = JSON.parse(saved) as Record<string, { verified: boolean; note: string }>;
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+    const md = exportBriefToMarkdown(brief, aiSummary, verifiedFlags);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -695,6 +704,8 @@ export default function App() {
         isOpen={drawerOpen}
         dossiers={dossiers}
         activeFile={drawerFile}
+        homeFile={homeDossier?.fileName}
+        targetFile={targetDossier?.fileName}
         highlightedSource={highlightedSource}
         flags={brief?.verifyFlags || []}
         onSelectFile={(file) => {

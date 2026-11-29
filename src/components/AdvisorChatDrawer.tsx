@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Send, Trash2, MessageSquare, Loader2, AlertCircle } from 'lucide-react';
+import { X, Send, Trash2, MessageSquare, Loader2, AlertCircle, Copy, Check } from 'lucide-react';
+import { buildRequiredDocuments } from '../lib/founderPlaybook';
 import { LaunchBrief } from '../lib/types';
+import { FormattedAdvisorText } from './FormattedAdvisorText';
 
 export type ChatRoleKey = 'general' | 'fast' | 'interactive' | 'deep';
 
@@ -58,6 +60,7 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -110,7 +113,23 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
         title: f.title,
         recommendation: f.recommendation,
       })),
+      documentsNeeded: buildRequiredDocuments(brief).map((d) => ({
+        category: d.category,
+        title: d.title,
+        authority: d.issuingAuthority,
+        source: `${d.source.file} ${d.source.section} L${d.source.line}`,
+      })),
     };
+  };
+
+  const handleCopyMessage = async (msgId: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMsgId(msgId);
+      setTimeout(() => setCopiedMsgId((curr) => (curr === msgId ? null : curr)), 1600);
+    } catch {
+      // Ignore clipboard failures
+    }
   };
 
   const sendMessage = async (textToSend: string) => {
@@ -277,18 +296,41 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
                 }`}
               >
                 <div
-                  className={`max-w-[90%] rounded-xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                  className={`max-w-[94%] rounded-xl px-4 py-3 text-sm leading-relaxed ${
                     msg.role === 'user'
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-50 border border-slate-200 text-slate-800'
+                      ? 'bg-slate-900 text-white whitespace-pre-wrap'
+                      : 'bg-slate-50 border border-slate-200 text-slate-800 w-full'
                   }`}
                 >
-                  {msg.text}
+                  {msg.role === 'user' ? (
+                    msg.text
+                  ) : (
+                    <FormattedAdvisorText text={msg.text} />
+                  )}
                 </div>
-                {msg.role === 'model' && msg.modelUsed && (
-                  <span className="mt-1 text-[11px] font-mono text-slate-400">
-                    {msg.roleLabel} · {msg.modelUsed}
-                  </span>
+                {msg.role === 'model' && (
+                  <div className="mt-1.5 w-full flex items-center justify-between gap-2 px-1">
+                    <span className="text-[11px] font-mono text-slate-400">
+                      {msg.roleLabel} · {msg.modelUsed}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyMessage(msg.id, msg.text)}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+                    >
+                      {copiedMsgId === msg.id ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                          <span className="text-emerald-800">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" aria-hidden="true" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
             ))

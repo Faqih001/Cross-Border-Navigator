@@ -13,6 +13,11 @@ const PLAYBOOK_DIR = path.resolve(process.cwd(), 'playbooks');
 
 type ChatRoleKey = 'general' | 'fast' | 'interactive' | 'deep';
 
+const FORMATTING_DIRECTIVE =
+  'Format your response cleanly in Markdown for quick scanning: use concise ### section headings, ' +
+  'bullet or numbered action steps, compact Markdown tables when comparing home vs. target figures, ' +
+  '**bold** for key authorities/rates, and inline dossier citations (e.g., `tanzania.md §5`, `zambia.md L19`).';
+
 const CHAT_ROLE_CONFIG: Record<
   ChatRoleKey,
   { model: string; label: string; instruction: string }
@@ -23,14 +28,16 @@ const CHAT_ROLE_CONFIG: Record<
     instruction:
       'You are the Cross-Border Launch Advisor for non-lawyer startup founders expanding across Africa. ' +
       'Give practical, plain-language answers grounded strictly in the provided country dossier context, citing filenames and sections (e.g., tanzania.md §5, zambia.md §1). ' +
-      'Never invent tax rates, fees, or statutory agency names not present in the context.',
+      'Never invent tax rates, fees, or statutory agency names not present in the context. ' +
+      FORMATTING_DIRECTIVE,
   },
   fast: {
     model: 'gemini-3.1-flash-lite',
     label: 'Fast Dossier & Document Lookup',
     instruction:
       'You are a fast regulatory lookup assistant. Answer concisely in crisp bullet points using only the provided dossier context, ' +
-      'citing source filenames and section numbers for every figure, document, and regulator.',
+      'citing source filenames and section numbers for every figure, document, and regulator. ' +
+      FORMATTING_DIRECTIVE,
   },
   interactive: {
     model: 'gemini-4-neon',
@@ -38,7 +45,8 @@ const CHAT_ROLE_CONFIG: Record<
     instruction:
       'You are a Startup Launch & Technical Playbook Architect. Help founders sequence incorporation, licensing, required documents, ' +
       'tax/VAT setup, and compliance data pipelines based strictly on the provided dossier context and launch checklist. ' +
-      'Clearly separate confirmed dossier facts from items marked for local verification.',
+      'Clearly separate confirmed dossier facts from items marked for local verification. ' +
+      FORMATTING_DIRECTIVE,
   },
   deep: {
     model: 'gemini-4-carbon',
@@ -46,7 +54,8 @@ const CHAT_ROLE_CONFIG: Record<
     instruction:
       'You are a Senior Regulatory & Security Whitehacking Auditor. Perform deep reasoning on dossier contradictions (Verify-First flags), ' +
       'regional bloc overlaps, data-protection readiness, API/IDOR risks, and cross-border legal pitfalls using the supplied context. ' +
-      'Cite exact dossier lines/sections and state concrete remediation steps without fabricating external statistics.',
+      'Cite exact dossier lines/sections and state concrete remediation steps without fabricating external statistics. ' +
+      FORMATTING_DIRECTIVE,
   },
 };
 
@@ -196,6 +205,56 @@ async function startServer() {
     }
   });
 
+function extractFriendlyError(error: unknown): { status: number; message: string } {
+  const raw = error instanceof Error ? error.message : String(error || 'Request failed');
+  let extracted = raw;
+  try {
+    const parsed = JSON.parse(raw) as { error?: { code?: number; message?: string } };
+    if (parsed?.error?.message) {
+      extracted = parsed.error.message;
+    }
+  } catch {
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]) as { error?: { code?: number; message?: string } };
+        if (parsed?.error?.message) {
+          extracted = parsed.error.message;
+        }
+      } catch {
+        // keep raw
+      }
+    }
+  }
+
+  const lower = extracted.toLowerCase();
+  if (lower.includes('not configured') || lower.includes('api_key_invalid') || lower.includes('403')) {
+    return {
+      status: 503,
+      message: 'Gemini API key is missing or invalid. Configure GEMINI_API_KEY in Settings > Secrets.',
+    };
+  }
+  if (lower.includes('resource_exhausted') || lower.includes('429')) {
+    return {
+      status: 429,
+      message:
+        'Quota or paid-tier access reached for this model. Try Launch Advisor (gemini-4-hydrogen) or Fast Lookup (gemini-3.1-flash-lite), or select a billing-enabled key in Settings > Secrets.',
+    };
+  }
+  if (lower.includes('503') || lower.includes('unavailable') || lower.includes('high demand')) {
+    return {
+      status: 503,
+      message: 'The AI model is temporarily busy due to high demand. Please try again in a few seconds.',
+    };
+  }
+  return { status: 500, message: extracted };
+}
+
+function isTransientUnavailable(error: unknown): boolean {
+  const raw = (error instanceof Error ? error.message : String(error || '')).toLowerCase();
+  return raw.includes('503') || raw.includes('unavailable') || raw.includes('high demand');
+}
+
   // Plain-language executive brief summary strictly grounded in parsed dossier facts
   app.post('/api/summarize', async (req, res) => {
     try {
@@ -206,21 +265,34 @@ async function startServer() {
       }
 
       const ai = getGeminiClient();
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `Summarize this cross-border startup launch brief in plain, actionable language for a non-lawyer founder.\n\nGrounded dossier facts (JSON):\n${JSON.stringify(briefContext, null, 2)}`,
-        config: {
-          systemInstruction:
-            'You are a concise regulatory advisor writing for a startup founder who is not a lawyer. ' +
-            'Write 3 short paragraphs (max 190 words total): (1) Immediate regulatory & compliance path, ' +
-            '(2) Tax, language & regional bloc impact on operations, (3) Critical "verify first" caveats from the dossiers. ' +
-            'Strictly cite the source filename and section (e.g., tanzania.md §5, zambia.md §1) inline for every figure or regulator name. ' +
-            'NEVER invent tax rates, agency names, treaty details, or facts not explicitly present in the provided JSON.',
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.LOW,
+      const contents = `Summarize this cross-border startup launch brief in plain, actionable language for a non-lawyer founder.\n\nGrounded dossier facts (JSON):\n${JSON.stringify(briefContext, null, 2)}`;
+      const systemInstruction =
+        'You are a concise regulatory advisor writing for a startup founder who is not a lawyer. ' +
+        'Write 3 short paragraphs (max 190 words total): (1) Immediate regulatory & compliance path, ' +
+        '(2) Tax, language & regional bloc impact on operations, (3) Critical "verify first" caveats from the dossiers. ' +
+        'Strictly cite the source filename and section (e.g., tanzania.md §5, zambia.md §1) inline for every figure or regulator name. ' +
+        'NEVER invent tax rates, agency names, treaty details, or facts not explicitly present in the provided JSON.';
+
+      let usedModel = 'gemini-4-hydrogen';
+      let response;
+      try {
+        response = await ai.models.generateContent({
+          model: usedModel,
+          contents,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           },
-        },
-      });
+        });
+      } catch (primaryErr) {
+        if (!isTransientUnavailable(primaryErr)) throw primaryErr;
+        usedModel = 'gemini-3.1-flash-lite';
+        response = await ai.models.generateContent({
+          model: usedModel,
+          contents,
+          config: { systemInstruction },
+        });
+      }
 
       const summary = response.text?.trim();
       if (!summary) {
@@ -228,11 +300,10 @@ async function startServer() {
         return;
       }
 
-      res.json({ summary, model: 'gemini-4-hydrogen' });
+      res.json({ summary, model: usedModel });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to generate AI summary';
-      const status = message.includes('not configured') ? 503 : 500;
-      res.status(status).json({ error: message });
+      const friendly = extractFriendlyError(error);
+      res.status(friendly.status).json({ error: friendly.message });
     }
   });
 
@@ -264,13 +335,25 @@ async function startServer() {
 
       const groundedInstruction = `${roleCfg.instruction}\n\nActive Cross-Border Launch Context (JSON):\n${JSON.stringify(briefContext ?? {}, null, 2)}`;
 
-      const response = await ai.models.generateContent({
-        model: roleCfg.model,
-        contents,
-        config: {
-          systemInstruction: groundedInstruction,
-        },
-      });
+      let usedModel = roleCfg.model;
+      let response;
+      try {
+        response = await ai.models.generateContent({
+          model: usedModel,
+          contents,
+          config: { systemInstruction: groundedInstruction },
+        });
+      } catch (primaryErr) {
+        if (!isTransientUnavailable(primaryErr) || usedModel === 'gemini-3.1-flash-lite') {
+          throw primaryErr;
+        }
+        usedModel = 'gemini-3.1-flash-lite';
+        response = await ai.models.generateContent({
+          model: usedModel,
+          contents,
+          config: { systemInstruction: groundedInstruction },
+        });
+      }
 
       const reply = response.text?.trim();
       if (!reply) {
@@ -280,26 +363,12 @@ async function startServer() {
 
       res.json({
         reply,
-        model: roleCfg.model,
+        model: usedModel,
         roleLabel: roleCfg.label,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Chat request failed';
-      const lower = message.toLowerCase();
-      if (lower.includes('not configured') || lower.includes('api_key_invalid') || lower.includes('403')) {
-        res.status(503).json({
-          error: 'Gemini API key is missing or invalid. Configure GEMINI_API_KEY in Settings > Secrets.',
-        });
-        return;
-      }
-      if (lower.includes('resource_exhausted') || lower.includes('429')) {
-        res.status(429).json({
-          error:
-            'Quota or paid-tier access reached for this model. Try switching to General (gemini-4-hydrogen) or Fast Lookup (gemini-3.1-flash-lite), or select a billing-enabled key in Settings > Secrets.',
-        });
-        return;
-      }
-      res.status(500).json({ error: message });
+      const friendly = extractFriendlyError(error);
+      res.status(friendly.status).json({ error: friendly.message });
     }
   });
 

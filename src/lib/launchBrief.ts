@@ -570,7 +570,11 @@ export function buildLaunchBrief(
   };
 }
 
-export function exportBriefToMarkdown(brief: LaunchBrief, aiSummary?: string | null): string {
+export function exportBriefToMarkdown(
+  brief: LaunchBrief,
+  aiSummary?: string | null,
+  verifiedFlags?: Record<string, { verified: boolean; note: string }>,
+): string {
   const { home, target, sector } = brief;
   const lines: string[] = [
     `# Cross-Border Launch Brief: ${home.countryName} → ${target.countryName} (${sector})`,
@@ -616,10 +620,14 @@ export function exportBriefToMarkdown(brief: LaunchBrief, aiSummary?: string | n
     ...brief.blocs.implications.map((imp) => `- **${imp.title}**: ${imp.detail}`),
     ``,
     `## 6. "Verify First" Flags (Automated Dossier Audit)`,
-    ...brief.verifyFlags.map(
-      (f) =>
-        `- **[${f.severity.toUpperCase()}] ${f.title}** *(${f.source.file} ${f.source.section}, line ${f.source.line})*: ${f.explanation} **Action**: ${f.recommendation}`,
-    ),
+    ...brief.verifyFlags.map((f) => {
+      const statusEntry = verifiedFlags?.[f.id];
+      const prefix = statusEntry?.verified ? '[VERIFIED] ' : '';
+      const noteText = statusEntry?.note?.trim()
+        ? ` **Counsel note**: ${statusEntry.note.trim()}`
+        : '';
+      return `- **${prefix}[${f.severity.toUpperCase()}] ${f.title}** *(${f.source.file} ${f.source.section}, line ${f.source.line})*: ${f.explanation} **Action**: ${f.recommendation}${noteText}`;
+    }),
   );
 
   return lines.join('\n');

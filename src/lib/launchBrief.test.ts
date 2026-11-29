@@ -161,9 +161,18 @@ Tax-planning considerations: Verify rules.`;
 
   assert.equal(ke.countryName, 'Kenya');
   assert.equal(brief.taxes.vat.deltaPp, 2);
-  const md = exportBriefToMarkdown(brief);
+  const firstFlagId = brief.verifyFlags[0]?.id;
+  const md = exportBriefToMarkdown(
+    brief,
+    null,
+    firstFlagId ? { [firstFlagId]: { verified: true, note: 'Confirmed with counsel' } } : undefined,
+  );
   assert.match(md, /kenya\.md/);
   assert.match(md, /tanzania\.md/);
+  if (firstFlagId) {
+    assert.match(md, /\[VERIFIED\]/);
+    assert.match(md, /Confirmed with counsel/);
+  }
 });
 
 test('screens all 54 markets, simulates tax/WHT impact, and builds 3-phase launch roadmap', () => {

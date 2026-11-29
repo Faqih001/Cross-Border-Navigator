@@ -1,11 +1,13 @@
-import { useEffect, useRef } from 'react';
-import { X, FileCode2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { X, FileCode2, Search } from 'lucide-react';
 import { CountryDossier, SourceRef, VerifyFlag } from '../lib/types';
 
 interface DossierDrawerProps {
   isOpen: boolean;
   dossiers: CountryDossier[];
   activeFile: string;
+  homeFile?: string;
+  targetFile?: string;
   highlightedSource: SourceRef | null;
   flags: VerifyFlag[];
   onSelectFile: (fileName: string) => void;
@@ -16,12 +18,17 @@ export function DossierDrawer({
   isOpen,
   dossiers,
   activeFile,
+  homeFile,
+  targetFile,
   highlightedSource,
   flags,
   onSelectFile,
   onClose,
 }: DossierDrawerProps) {
+  const [fileQuery, setFileQuery] = useState('');
+  const [jumpLine, setJumpLine] = useState<number | null>(null);
   const highlightedLineRef = useRef<HTMLDivElement | null>(null);
+  const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   useEffect(() => {
     if (isOpen && highlightedSource && highlightedLineRef.current) {
@@ -29,12 +36,50 @@ export function DossierDrawer({
     }
   }, [isOpen, highlightedSource]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    setJumpLine(null);
+  }, [activeFile]);
 
   const current = dossiers.find((d) => d.fileName === activeFile) || dossiers[0];
-  if (!current) return null;
 
-  const lines = current.rawMarkdown.split(/\r?\n/);
+  const lines = useMemo(() => (current ? current.rawMarkdown.split(/\r?\n/) : []), [current]);
+
+  const sectionAnchors = useMemo(() => {
+    const anchors: { label: string; line: number }[] = [];
+    const defs = [
+      { label: '§1 Overview', pattern: /^#*\s*1\.\s*Overview/i },
+      { label: '§2 Central Bank', pattern: /^#*\s*2\.\s*Central bank/i },
+      { label: '§3 Energy', pattern: /^#*\s*3\.\s*Energy/i },
+      { label: '§4 Sector', pattern: /^#*\s*4\.\s*Sector/i },
+      { label: '§5 Tax', pattern: /^#*\s*5\.\s*Tax/i },
+      { label: '§6 Expansion', pattern: /^#*\s*6\.\s*(Country|Expansion)/i },
+    ];
+    for (const def of defs) {
+      const idx = lines.findIndex((l) => def.pattern.test(l.trim()));
+      if (idx >= 0) anchors.push({ label: def.label, line: idx + 1 });
+    }
+    return anchors;
+  }, [lines]);
+
+  const filteredDossiers = useMemo(() => {
+    const q = fileQuery.trim().toLowerCase();
+    if (!q) return dossiers;
+    return dossiers.filter(
+      (d) => d.countryName.toLowerCase().includes(q) || d.fileName.toLowerCase().includes(q),
+    );
+  }, [dossiers, fileQuery]);
+
+  if (!isOpen || !current) return null;
+
   const lineFlags = new Map<number, VerifyFlag[]>();
   for (const f of flags) {
     if (f.source.file === current.fileName) {
@@ -43,6 +88,11 @@ export function DossierDrawer({
       lineFlags.set(f.source.line, existing);
     }
   }
+
+  const scrollToLine = (lineNum: number) => {
+    setJumpLine(lineNum);
+    lineRefs.current[lineNum]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div
@@ -57,7 +107,7 @@ export function DossierDrawer({
             <FileCode2 className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900 truncate">
-                Source Dossier Provenance Inspector
+                Source Dossier Provenance Inspector ({current.fileName})
               </h2>
               <p className="text-xs text-slate-500 truncate">
                 Live markdown read directly from africa-regulatory/ or imported files
@@ -75,35 +125,107 @@ export function DossierDrawer({
           </button>
         </div>
 
-        {/* File selector tabs */}
-        <div className="px-6 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center gap-1.5 overflow-x-auto">
-          {dossiers.map((d) => {
-            const active = d.fileName === current.fileName;
-            return (
+        {/* File search & active route quick-jump */}
+        <div className="px-6 py-2.5 border-b border-slate-200 bg-slate-50 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search
+                className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={fileQuery}
+                onChange={(e) => setFileQuery(e.target.value)}
+                placeholder={`Filter ${dossiers.length} dossier files...`}
+                aria-label="Filter source dossier files"
+                className="w-full h-8 pl-8 pr-2.5 bg-white border border-slate-200 rounded-md text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-700"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {homeFile && (
+                <button
+                  type="button"
+                  onClick={() => onSelectFile(homeFile)}
+                  className={`h-8 px-2.5 text-xs font-mono rounded-md border cursor-pointer whitespace-nowrap ${
+                    current.fileName === homeFile
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  Home: {homeFile}
+                </button>
+              )}
+              {targetFile && targetFile !== homeFile && (
+                <button
+                  type="button"
+                  onClick={() => onSelectFile(targetFile)}
+                  className={`h-8 px-2.5 text-xs font-mono rounded-md border cursor-pointer whitespace-nowrap ${
+                    current.fileName === targetFile
+                      ? 'bg-emerald-800 text-white border-emerald-800'
+                      : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50'
+                  }`}
+                >
+                  Target: {targetFile}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {filteredDossiers.map((d) => {
+              const active = d.fileName === current.fileName;
+              return (
+                <button
+                  key={d.fileName}
+                  type="button"
+                  onClick={() => onSelectFile(d.fileName)}
+                  className={`px-2.5 py-1 text-xs font-mono rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-white text-slate-900 border border-slate-300 font-semibold shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                  }`}
+                >
+                  {d.fileName}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Section jump bar */}
+        {sectionAnchors.length > 0 && (
+          <div className="px-6 py-2 border-b border-slate-200 bg-white flex items-center gap-1.5 overflow-x-auto">
+            <span className="text-[11px] font-medium text-slate-500 mr-1 whitespace-nowrap">
+              Jump to:
+            </span>
+            {sectionAnchors.map((sec) => (
               <button
-                key={d.fileName}
+                key={sec.label}
                 type="button"
-                onClick={() => onSelectFile(d.fileName)}
-                className={`px-3 py-1.5 text-xs font-mono rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-white text-slate-900 border border-slate-200 font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
+                onClick={() => scrollToLine(sec.line)}
+                className={`px-2 py-1 text-[11px] font-mono rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  jumpLine === sec.line
+                    ? 'bg-emerald-50 text-emerald-900 border border-emerald-200 font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
-                {d.fileName}
+                {sec.label} (L{sec.line})
               </button>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
 
         {/* Raw markdown lines */}
         <div className="flex-1 overflow-y-auto p-4 bg-slate-950 text-slate-200 font-mono text-xs leading-6">
           {lines.map((line, index) => {
             const lineNum = index + 1;
             const isHighlighted =
-              highlightedSource &&
-              highlightedSource.file === current.fileName &&
-              highlightedSource.line === lineNum;
+              (highlightedSource &&
+                highlightedSource.file === current.fileName &&
+                highlightedSource.line === lineNum) ||
+              jumpLine === lineNum;
             const flagsOnLine = lineFlags.get(lineNum) || [];
             const hasCritical = flagsOnLine.some((f) => f.severity === 'critical');
             const hasWarning = flagsOnLine.some((f) => f.severity === 'warning');
@@ -111,7 +233,16 @@ export function DossierDrawer({
             return (
               <div
                 key={lineNum}
-                ref={isHighlighted ? highlightedLineRef : null}
+                ref={(el) => {
+                  lineRefs.current[lineNum] = el;
+                  if (
+                    highlightedSource &&
+                    highlightedSource.file === current.fileName &&
+                    highlightedSource.line === lineNum
+                  ) {
+                    highlightedLineRef.current = el;
+                  }
+                }}
                 className={`flex items-start gap-4 px-3 py-0.5 rounded ${
                   isHighlighted
                     ? 'bg-emerald-900/60 ring-1 ring-emerald-400'

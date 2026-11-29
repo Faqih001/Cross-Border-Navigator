@@ -244,6 +244,37 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
             </tbody>
           </table>
         </div>
+
+        {/* Entity Holding Structure Guidance (from §5 local subsidiary vs branch) */}
+        <div className="border-t border-slate-200 bg-slate-50/50 p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
+                Option A · Local Subsidiary in {target.countryName}
+              </h3>
+              <SourceTag source={taxes.considerations.target.source} onInspect={onInspectSource} compact />
+            </div>
+            <p className="text-xs text-slate-700 leading-relaxed">
+              Ring-fences {home.countryName} parent liability, qualifies for{' '}
+              <strong className="font-medium text-slate-900">{taxes.investmentAgency.target.value}</strong>{' '}
+              incentives ({taxes.incentives.target.value.slice(0, 2).join(', ') || 'SEZ / tax regimes'}), and unlocks{' '}
+              {blocs.targetOnlyBlocs.filter((b) => !/african union/i.test(b)).length > 0
+                ? `${blocs.targetOnlyBlocs.filter((b) => !/african union/i.test(b)).join('/')} rules-of-origin trade access.`
+                : 'local regulated licensing.'}{' '}
+              Dividend repatriation triggers cross-border WHT (5–15% baseline — verify treaty).
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+              Option B · Registered Foreign Branch ({home.countryName} Parent)
+            </h3>
+            <p className="text-xs text-slate-700 leading-relaxed">
+              Faster initial setup for pilot B2B contracts, but exposes the {home.countryName} parent balance sheet directly to {target.countryName} obligations, may be ineligible for local{' '}
+              {sector.toLowerCase()} operating licenses or {taxes.investmentAgency.target.value} incentives, and still requires {target.countryName} corporate tax ({taxes.corporateTax.targetRaw}) &amp; VAT ({taxes.vat.targetRaw}) registration.
+            </p>
+          </div>
+        </div>
       </section>
 
       {/* 4 & 5. Language & Regional Blocs (Balanced 2-column row) */}

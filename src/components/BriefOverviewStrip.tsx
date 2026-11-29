@@ -2,6 +2,7 @@ import { Sparkles, Loader2, AlertCircle } from 'lucide-react';
 import { cleanAuthorityName } from '../lib/launchBrief';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
+import { FormattedAdvisorText } from './FormattedAdvisorText';
 
 interface BriefOverviewStripProps {
   brief: LaunchBrief;
@@ -153,11 +154,7 @@ export function BriefOverviewStrip({
 
           {aiSummary ? (
             <div className="space-y-3">
-              {aiSummary.split(/\n\n+/).map((para, idx) => (
-                <p key={idx} className="text-slate-800">
-                  {para}
-                </p>
-              ))}
+              <FormattedAdvisorText text={aiSummary} />
               {aiModel && (
                 <p className="text-xs text-slate-500 font-mono">
                   Synthesized by {aiModel} · Grounded in {home.fileName} & {target.fileName}
