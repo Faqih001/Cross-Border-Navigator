@@ -35,6 +35,7 @@ import { MarketExplorerView } from './components/MarketExplorerView';
 import { RegulatoryTimeline } from './components/RegulatoryTimeline';
 import { RiskAssessmentView } from './components/RiskAssessmentView';
 import { ExpansionStrategyMap } from './components/ExpansionStrategyMap';
+import { BrandMark } from './components/BrandMark';
 
 interface RawDossierPayload {
   fileName: string;
@@ -373,13 +374,13 @@ export default function App() {
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="no-print bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-8">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 lg:flex-initial">
             <button
               type="button"
               onClick={() => setMobileNavOpen((prev) => !prev)}
               aria-expanded={mobileNavOpen}
               aria-label="Toggle navigation menu"
-              className="lg:hidden p-2 -ml-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
+              className="lg:hidden p-2 -ml-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer shrink-0"
             >
               {mobileNavOpen ? (
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -389,9 +390,10 @@ export default function App() {
             </button>
             <a
               href="#top"
-              className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 font-display truncate"
+              className="inline-flex items-center gap-2 text-sm sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap lg:shrink-0 font-display min-w-0"
             >
-              Cross-Border Navigator
+              <BrandMark className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" />
+              <span className="truncate">Cross-Border Navigator</span>
             </a>
           </div>
 

@@ -16,7 +16,11 @@ import {
   calculateTaxImpact,
   screenTargetMarkets,
 } from './marketComparison';
-import { buildRegulatoryTimeline, buildRiskAssessment } from './riskAndTimeline';
+import {
+  buildComplianceGapHeatmap,
+  buildRegulatoryTimeline,
+  buildRiskAssessment,
+} from './riskAndTimeline';
 import { AFRICA_ISO_NUMERIC_BY_ID, buildCorridorStrategy } from './strategyMap';
 import { generateLaunchBriefPdf } from './pdfExporter';
 
@@ -284,3 +288,38 @@ test('computes D3 expansion strategy map ease-of-entry across all 54 dossiers an
   const pdfOutput = pdfResult.doc.output();
   assert.ok(pdfOutput.startsWith('%PDF-'));
 });
+
+test('builds compliance gap heatmap ranking difficulty vs time-to-completion bottlenecks', () => {
+  const tz = parseDossierMarkdown(tanzaniaRaw, 'tanzania.md');
+  const zm = parseDossierMarkdown(zambiaRaw, 'zambia.md');
+  const agroBrief = buildLaunchBrief(tz, zm, 'Agritech');
+  const finBrief = buildLaunchBrief(tz, zm, 'Fintech');
+
+  const agroHeatmap = buildComplianceGapHeatmap(agroBrief);
+  const finHeatmap = buildComplianceGapHeatmap(finBrief);
+
+  assert.ok(agroHeatmap.items.length >= 6);
+  assert.ok(agroHeatmap.criticalBottleneckCount >= 1);
+  assert.equal(agroHeatmap.items[0].priorityRank, 1);
+  assert.ok(
+    agroHeatmap.items[0].timelineRiskScore >= agroHeatmap.items[agroHeatmap.items.length - 1].timelineRiskScore,
+  );
+
+  // Sum of matrixCounts must match total items
+  let totalCounted = 0;
+  for (const diff of ['High', 'Moderate', 'Low'] as const) {
+    for (const bucket of ['fast', 'medium', 'extended'] as const) {
+      totalCounted += agroHeatmap.matrixCounts[diff][bucket];
+    }
+  }
+  assert.equal(totalCounted, agroHeatmap.items.length);
+
+  // Fintech central bank licensing should land in High Difficulty + Extended (5+ weeks)
+  const finCbGap = finHeatmap.items.find((i) => i.id === 'gap-tl-central-bank');
+  assert.ok(finCbGap);
+  assert.equal(finCbGap.difficulty, 'High');
+  assert.equal(finCbGap.durationBucket, 'extended');
+  assert.equal(finCbGap.bottleneckLevel, 'Critical Bottleneck');
+  assert.equal(finCbGap.source.file, 'zambia.md');
+});
+
