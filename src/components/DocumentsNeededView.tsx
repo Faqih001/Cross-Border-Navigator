@@ -3,6 +3,7 @@ import { FileCheck2, Download, CheckCircle2, Clock, Circle } from 'lucide-react'
 import { buildRequiredDocuments, RequiredDocumentItem } from '../lib/founderPlaybook';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
+import { StakeholderMatrix } from './StakeholderMatrix';
 
 type DocStatus = 'needed' | 'in-progress' | 'ready';
 
@@ -81,130 +82,135 @@ export function DocumentsNeededView({ brief, onInspectSource }: DocumentsNeededV
   };
 
   return (
-    <section
-      aria-labelledby="heading-documents-needed"
-      className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-    >
-      <div className="px-6 py-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <FileCheck2 className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
-            <h2 id="heading-documents-needed" className="text-base font-semibold text-slate-900">
-              Founder Document Pack &amp; Readiness Tracker ({brief.target.countryName})
-            </h2>
-          </div>
-          <p className="text-xs text-slate-600 tabular-nums">
-            {documents.length} required filings &amp; border documents derived from {brief.home.fileName} &amp; {brief.target.fileName} · {readyCount} ready · {inProgressCount} in progress
-          </p>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="text-right font-mono tabular-nums">
-            <p className="text-sm font-semibold text-slate-900">{progressPct}% Ready</p>
-            <div className="w-32 h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
-              <div
-                className="h-full bg-emerald-700 transition-all"
-                style={{ width: `${progressPct}%` }}
-              />
+    <div className="space-y-6">
+      <section
+        aria-labelledby="heading-documents-needed"
+        className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+      >
+        <div className="px-4 sm:px-6 py-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <FileCheck2 className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+              <h2 id="heading-documents-needed" className="text-base font-semibold text-slate-900">
+                Founder Document Pack &amp; Readiness Tracker ({brief.target.countryName})
+              </h2>
             </div>
+            <p className="text-xs text-slate-600 tabular-nums">
+              {documents.length} required filings &amp; border documents derived from {brief.home.fileName} &amp; {brief.target.fileName} · {readyCount} ready · {inProgressCount} in progress
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportDocuments}
-            className="h-9 px-3.5 inline-flex items-center gap-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Export Pack (.md)</span>
-          </button>
-        </div>
-      </div>
+          <div className="flex items-center gap-4">
+            <div className="text-right font-mono tabular-nums">
+              <p className="text-sm font-semibold text-slate-900">{progressPct}% Ready</p>
+              <div className="w-32 h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
+                <div
+                  className="h-full bg-emerald-700 transition-all"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
 
-      {/* Category Filter */}
-      <div className="px-6 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-1.5">
-        {categories.map((cat) => {
-          const active = categoryFilter === cat;
-          return (
             <button
-              key={cat}
               type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                active
-                  ? 'bg-white text-slate-900 border border-slate-200 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              onClick={handleExportDocuments}
+              className="h-9 px-3.5 inline-flex items-center gap-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
             >
-              {cat}
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Export Pack (.md)</span>
             </button>
-          );
-        })}
-      </div>
+          </div>
+        </div>
 
-      <div className="divide-y divide-slate-200">
-        {visibleDocs.map((doc) => {
-          const status = statusMap[doc.id] || 'needed';
-          return (
-            <div
-              key={doc.id}
-              className="p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-4 hover:bg-slate-50/60 transition-colors"
-            >
-              <div className="space-y-2 flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-medium text-emerald-900">{doc.category}</span>
-                  <span aria-hidden="true" className="text-slate-300">·</span>
-                  <span className="text-slate-600">{doc.issuingAuthority}</span>
-                  <span aria-hidden="true" className="text-slate-300">·</span>
-                  <SourceTag source={doc.source} onInspect={onInspectSource} compact />
+        {/* Category Filter */}
+        <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-1.5">
+          {categories.map((cat) => {
+            const active = categoryFilter === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-white text-slate-900 border border-slate-200 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="divide-y divide-slate-200">
+          {visibleDocs.map((doc) => {
+            const status = statusMap[doc.id] || 'needed';
+            return (
+              <div
+                key={doc.id}
+                className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-4 hover:bg-slate-50/60 transition-colors"
+              >
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-medium text-emerald-900">{doc.category}</span>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span className="text-slate-600">{doc.issuingAuthority}</span>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <SourceTag source={doc.source} onInspect={onInspectSource} compact />
+                  </div>
+
+                  <h3 className="text-sm font-semibold text-slate-900">{doc.title}</h3>
+                  <p className="text-sm text-slate-700 leading-relaxed">{doc.purpose}</p>
+                  <p className="text-xs text-slate-500">Trigger: {doc.triggerReason}</p>
                 </div>
 
-                <h3 className="text-sm font-semibold text-slate-900">{doc.title}</h3>
-                <p className="text-sm text-slate-700 leading-relaxed">{doc.purpose}</p>
-                <p className="text-xs text-slate-500">Trigger: {doc.triggerReason}</p>
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg shrink-0 self-start">
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(doc.id, 'needed')}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md inline-flex items-center gap-1 cursor-pointer ${
+                      status === 'needed'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Circle className="w-3 h-3" aria-hidden="true" />
+                    <span>Needed</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(doc.id, 'in-progress')}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md inline-flex items-center gap-1 cursor-pointer ${
+                      status === 'in-progress'
+                        ? 'bg-white text-amber-800 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Clock className="w-3 h-3" aria-hidden="true" />
+                    <span>In Progress</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(doc.id, 'ready')}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md inline-flex items-center gap-1 cursor-pointer ${
+                      status === 'ready'
+                        ? 'bg-white text-emerald-800 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                    <span>Ready</span>
+                  </button>
+                </div>
               </div>
+            );
+          })}
+        </div>
+      </section>
 
-              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg shrink-0 self-start">
-                <button
-                  type="button"
-                  onClick={() => updateStatus(doc.id, 'needed')}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md inline-flex items-center gap-1 cursor-pointer ${
-                    status === 'needed'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Circle className="w-3 h-3" aria-hidden="true" />
-                  <span>Needed</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateStatus(doc.id, 'in-progress')}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md inline-flex items-center gap-1 cursor-pointer ${
-                    status === 'in-progress'
-                      ? 'bg-white text-amber-800 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Clock className="w-3 h-3" aria-hidden="true" />
-                  <span>In Progress</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateStatus(doc.id, 'ready')}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md inline-flex items-center gap-1 cursor-pointer ${
-                    status === 'ready'
-                      ? 'bg-white text-emerald-800 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                  <span>Ready</span>
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+      <StakeholderMatrix brief={brief} onInspectSource={onInspectSource} />
+    </div>
   );
 }
+

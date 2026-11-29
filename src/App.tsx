@@ -21,6 +21,12 @@ import { parseDossierMarkdown } from './lib/dossierParser';
 import { buildLaunchBrief, exportBriefToMarkdown } from './lib/launchBrief';
 import { buildRequiredDocuments } from './lib/founderPlaybook';
 import { generateLaunchBriefPdf } from './lib/pdfExporter';
+import {
+  cacheLastLaunchBrief,
+  cacheParsedDossiers,
+  readCachedDossiers,
+  readLastLaunchBrief,
+} from './lib/offlineCache';
 import { CountryDossier, SECTORS, SectorName, SourceRef } from './lib/types';
 import { RouteControlBar } from './components/RouteControlBar';
 import { BriefOverviewStrip } from './components/BriefOverviewStrip';
@@ -33,9 +39,11 @@ import { PlaybookAndSecurityView } from './components/PlaybookAndSecurityView';
 import { AdvisorChatDrawer } from './components/AdvisorChatDrawer';
 import { MarketExplorerView } from './components/MarketExplorerView';
 import { RegulatoryTimeline } from './components/RegulatoryTimeline';
+import { ComplianceCalendar } from './components/ComplianceCalendar';
 import { RiskAssessmentView } from './components/RiskAssessmentView';
 import { ExpansionStrategyMap } from './components/ExpansionStrategyMap';
 import { BrandMark } from './components/BrandMark';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 
 interface RawDossierPayload {
   fileName: string;
@@ -104,7 +112,10 @@ export default function App() {
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [usingOfflineCache, setUsingOfflineCache] = useState(false);
+  const [offlineCachedAt, setOfflineCachedAt] = useState<string | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const previousRouteKeyRef = useRef<string | null>(null);
 
   const fetchDiskDossiers = useCallback(async (isManualRefresh = false) => {
     try {
@@ -115,6 +126,31 @@ export default function App() {
       }
       setLoadError(null);
 
+      // Optimistically hydrate from IndexedDB if nothing is in memory yet
+      if (!isManualRefresh) {
+        const [cachedDossiers, cachedBrief] = await Promise.all([
+          readCachedDossiers(),
+          readLastLaunchBrief(),
+        ]);
+        if (cachedDossiers && cachedDossiers.dossiers.length > 0) {
+          setDossiers(cachedDossiers.dossiers);
+          setOfflineCachedAt(cachedDossiers.cachedAt);
+          setLoading(false);
+        }
+        if (cachedBrief && typeof window !== 'undefined') {
+          const urlParams = new URLSearchParams(window.location.search);
+          if (!urlParams.has('home') && !urlParams.has('target') && !urlParams.has('sector')) {
+            setHomeId(cachedBrief.homeId);
+            setTargetId(cachedBrief.targetId);
+            setSector(cachedBrief.sector);
+          }
+          if (cachedBrief.aiSummary) {
+            setAiSummary(cachedBrief.aiSummary);
+            setAiModel(cachedBrief.aiModel);
+          }
+        }
+      }
+
       const res = await fetch('/api/dossiers');
       if (!res.ok) {
         throw new Error(`Server returned ${res.status} while reading africa-regulatory/`);
@@ -124,12 +160,17 @@ export default function App() {
         .map((item) => parseDossierMarkdown(item.rawMarkdown, item.fileName))
         .sort((a, b) => a.countryName.localeCompare(b.countryName));
 
+      setUsingOfflineCache(false);
+      setOfflineCachedAt(new Date().toISOString());
+
       setDossiers((prev) => {
         const diskIds = new Set(parsed.map((p) => p.id));
         const customOnly = prev.filter((p) => !diskIds.has(p.id));
-        return [...parsed, ...customOnly].sort((a, b) =>
+        const merged = [...parsed, ...customOnly].sort((a, b) =>
           a.countryName.localeCompare(b.countryName),
         );
+        void cacheParsedDossiers(merged);
+        return merged;
       });
 
       if (parsed.length > 0) {
@@ -143,7 +184,15 @@ export default function App() {
         );
       }
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Unable to load country dossiers');
+      const cached = await readCachedDossiers();
+      if (cached && cached.dossiers.length > 0) {
+        setDossiers((prev) => (prev.length > 0 ? prev : cached.dossiers));
+        setUsingOfflineCache(true);
+        setOfflineCachedAt(cached.cachedAt);
+        setLoadError(null);
+      } else {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load country dossiers');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -165,9 +214,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setAiSummary(null);
-    setAiModel(null);
-    setAiError(null);
+    const routeKey = `${homeId}:${targetId}:${sector}`;
+    if (previousRouteKeyRef.current !== null && previousRouteKeyRef.current !== routeKey) {
+      setAiSummary(null);
+      setAiModel(null);
+      setAiError(null);
+    }
+    previousRouteKeyRef.current = routeKey;
   }, [homeId, targetId, sector]);
 
   useEffect(() => {
@@ -194,6 +247,18 @@ export default function App() {
     if (!homeDossier || !targetDossier) return null;
     return buildLaunchBrief(homeDossier, targetDossier, sector);
   }, [homeDossier, targetDossier, sector]);
+
+  useEffect(() => {
+    if (!brief) return;
+    void cacheLastLaunchBrief({
+      homeId: brief.home.id,
+      targetId: brief.target.id,
+      sector: brief.sector,
+      brief,
+      aiSummary,
+      aiModel,
+    });
+  }, [brief, aiSummary, aiModel]);
 
   const requiredDocsCount = useMemo(
     () => (brief ? buildRequiredDocuments(brief).length : 0),
@@ -233,9 +298,11 @@ export default function App() {
       for (const item of newlyParsed) {
         map.set(item.id, item);
       }
-      return Array.from(map.values()).sort((a, b) =>
+      const next = Array.from(map.values()).sort((a, b) =>
         a.countryName.localeCompare(b.countryName),
       );
+      void cacheParsedDossiers(next);
+      return next;
     });
     if (newlyParsed.length === 1) {
       setTargetId(newlyParsed[0].id);
@@ -556,6 +623,9 @@ export default function App() {
             >
               Inspect Source Markdown Dossiers ({dossiers.length})
             </button>
+            <div className="col-span-2 sm:col-span-3 empty:hidden">
+              <PWAInstallButton className="w-full justify-center" />
+            </div>
           </nav>
         )}
       </header>
@@ -750,6 +820,16 @@ export default function App() {
           </div>
         ) : brief ? (
           <>
+            {usingOfflineCache && (
+              <div
+                role="status"
+                className="no-print bg-amber-50 border border-amber-200 rounded-xl px-5 py-3 text-xs text-amber-950"
+              >
+                Serving cached dossier data and last generated brief from IndexedDB
+                {offlineCachedAt ? ` (last synced ${new Date(offlineCachedAt).toLocaleString()})` : ''}. AI chat &amp; live summary require connectivity.
+              </div>
+            )}
+
             {brief.home.id === brief.target.id && (
               <div
                 role="status"
@@ -774,6 +854,8 @@ export default function App() {
                 <BriefSections brief={brief} onInspectSource={handleInspectSource} />
 
                 <RegulatoryTimeline brief={brief} onInspectSource={handleInspectSource} />
+
+                <ComplianceCalendar brief={brief} onInspectSource={handleInspectSource} />
 
                 <VerifyFirstPanel
                   homeId={brief.home.id}
@@ -900,6 +982,8 @@ export default function App() {
         brief={brief}
         onClose={() => setChatOpen(false)}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }

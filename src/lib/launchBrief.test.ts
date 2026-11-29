@@ -23,6 +23,12 @@ import {
 } from './riskAndTimeline';
 import { AFRICA_ISO_NUMERIC_BY_ID, buildCorridorStrategy } from './strategyMap';
 import { generateLaunchBriefPdf } from './pdfExporter';
+import {
+  buildDefaultStakeholders,
+  createCustomStakeholder,
+  mergeStakeholdersWithDefaults,
+} from './stakeholderMatrix';
+import { buildComplianceCalendar, generateComplianceIcs } from './complianceCalendar';
 
 const dossierDir = path.resolve(process.cwd(), 'africa-regulatory');
 const tanzaniaRaw = fs.readFileSync(path.join(dossierDir, 'tanzania.md'), 'utf-8');
@@ -322,4 +328,44 @@ test('builds compliance gap heatmap ranking difficulty vs time-to-completion bot
   assert.equal(finCbGap.bottleneckLevel, 'Critical Bottleneck');
   assert.equal(finCbGap.source.file, 'zambia.md');
 });
+
+test('builds stakeholder matrix defaults, preserves custom contacts, and generates compliance calendar .ics', () => {
+  const tz = parseDossierMarkdown(tanzaniaRaw, 'tanzania.md');
+  const zm = parseDossierMarkdown(zambiaRaw, 'zambia.md');
+  const brief = buildLaunchBrief(tz, zm, 'Fintech');
+
+  const defaults = buildDefaultStakeholders(brief);
+  assert.ok(defaults.some((s) => /Bank of Zambia/i.test(s.agencyName)));
+  assert.ok(defaults.some((s) => /Zambia Development Agency/i.test(s.agencyName)));
+
+  const custom = createCustomStakeholder({
+    agencyName: 'Lusaka FinTech Counsel',
+    jurisdiction: 'Target',
+    roleMandate: 'Local license filing',
+    contactName: 'Mwamba Phiri',
+    contactDetails: 'counsel@example.zm',
+    status: 'meeting-scheduled',
+    notes: 'Intro call booked',
+  });
+  const merged = mergeStakeholdersWithDefaults(defaults, [
+    { ...defaults[0], status: 'pending-response', contactName: 'ZDA Desk' },
+    custom,
+  ]);
+  assert.equal(merged[0].status, 'pending-response');
+  assert.equal(merged[0].contactName, 'ZDA Desk');
+  assert.ok(merged.some((s) => s.agencyName === 'Lusaka FinTech Counsel'));
+
+  const events = buildComplianceCalendar(brief, new Date(Date.UTC(2026, 10, 29)));
+  assert.ok(events.length >= 6);
+  assert.ok(events.some((e) => e.cadence === 'Quarterly' && /Bank of Zambia/i.test(e.authority)));
+  assert.ok(events.some((e) => e.cadence === 'Annual' && /ZICTA/i.test(e.authority)));
+
+  const ics = generateComplianceIcs(brief, events, new Date(Date.UTC(2026, 10, 29)));
+  assert.match(ics, /^BEGIN:VCALENDAR/);
+  assert.match(ics, /BEGIN:VEVENT/);
+  assert.match(ics, /BEGIN:VALARM/);
+  assert.match(ics, /Zambia/);
+  assert.match(ics, /END:VCALENDAR\r?\n?$/);
+});
+
 

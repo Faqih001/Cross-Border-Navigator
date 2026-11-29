@@ -1,6 +1,7 @@
 import { ArrowLeftRight, FolderUp, RefreshCw, MessageSquare } from 'lucide-react';
 import { CountryDossier, SECTORS, SectorName } from '../lib/types';
 import { CountryDropdown } from './CountryDropdown';
+import { PWAInstallButton } from './PWAControls';
 
 interface RouteControlBarProps {
   dossiers: CountryDossier[];
@@ -90,6 +91,8 @@ export function RouteControlBar({
             <FolderUp className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Load .md Dossiers</span>
           </button>
+
+          <PWAInstallButton />
 
           <button
             type="button"

@@ -1,0 +1,474 @@
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  Building2,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
+import {
+  buildDefaultStakeholders,
+  createCustomStakeholder,
+  getStakeholderStorageKey,
+  mergeStakeholdersWithDefaults,
+  STAKEHOLDER_STATUS_LABELS,
+  StakeholderContact,
+  StakeholderStatus,
+} from '../lib/stakeholderMatrix';
+import { LaunchBrief, SourceRef } from '../lib/types';
+import { SourceTag } from './SourceTag';
+
+interface StakeholderMatrixProps {
+  brief: LaunchBrief;
+  onInspectSource: (source: SourceRef) => void;
+}
+
+const STATUS_KEYS: StakeholderStatus[] = [
+  'not-contacted',
+  'pending-response',
+  'meeting-scheduled',
+  'cleared',
+];
+
+const STATUS_TEXT_STYLE: Record<StakeholderStatus, string> = {
+  'not-contacted': 'text-slate-700',
+  'pending-response': 'text-amber-800',
+  'meeting-scheduled': 'text-sky-800',
+  cleared: 'text-emerald-800',
+};
+
+export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixProps) {
+  const storageKey = getStakeholderStorageKey(brief);
+  const defaultContacts = useMemo(() => buildDefaultStakeholders(brief), [brief]);
+
+  const [contacts, setContacts] = useState<StakeholderContact[]>(defaultContacts);
+  const [statusFilter, setStatusFilter] = useState<'All' | StakeholderStatus>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  const [newAgency, setNewAgency] = useState('');
+  const [newJurisdiction, setNewJurisdiction] =
+    useState<StakeholderContact['jurisdiction']>('Target');
+  const [newRole, setNewRole] = useState('');
+  const [newContactName, setNewContactName] = useState('');
+  const [newContactDetails, setNewContactDetails] = useState('');
+  const [newStatus, setNewStatus] = useState<StakeholderStatus>('not-contacted');
+  const [newNotes, setNewNotes] = useState('');
+
+  useEffect(() => {
+    try {
+      const savedRaw = localStorage.getItem(storageKey);
+      const saved = savedRaw ? (JSON.parse(savedRaw) as StakeholderContact[]) : null;
+      setContacts(mergeStakeholdersWithDefaults(defaultContacts, saved));
+    } catch {
+      setContacts(defaultContacts);
+    }
+  }, [storageKey, defaultContacts]);
+
+  const persistContacts = (next: StakeholderContact[]) => {
+    setContacts(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const handleUpdateField = (
+    id: string,
+    patch: Partial<Pick<StakeholderContact, 'contactName' | 'contactDetails' | 'status' | 'notes'>>,
+  ) => {
+    const next = contacts.map((item) =>
+      item.id === id ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item,
+    );
+    persistContacts(next);
+  };
+
+  const handleAddContact = (e: FormEvent) => {
+    e.preventDefault();
+    if (!newAgency.trim()) return;
+    const created = createCustomStakeholder({
+      agencyName: newAgency,
+      jurisdiction: newJurisdiction,
+      roleMandate: newRole,
+      contactName: newContactName,
+      contactDetails: newContactDetails,
+      status: newStatus,
+      notes: newNotes,
+    });
+    persistContacts([...contacts, created]);
+    setNewAgency('');
+    setNewRole('');
+    setNewContactName('');
+    setNewContactDetails('');
+    setNewStatus('not-contacted');
+    setNewNotes('');
+    setShowAddForm(false);
+  };
+
+  const handleDeleteCustom = (id: string) => {
+    persistContacts(contacts.filter((c) => c.id !== id));
+  };
+
+  const handleResetDefaults = () => {
+    persistContacts(defaultContacts);
+  };
+
+  const counts = useMemo(() => {
+    const map: Record<StakeholderStatus, number> = {
+      'not-contacted': 0,
+      'pending-response': 0,
+      'meeting-scheduled': 0,
+      cleared: 0,
+    };
+    for (const c of contacts) {
+      map[c.status] += 1;
+    }
+    return map;
+  }, [contacts]);
+
+  const visibleContacts = contacts.filter((c) => {
+    const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      c.agencyName.toLowerCase().includes(q) ||
+      c.roleMandate.toLowerCase().includes(q) ||
+      c.contactName.toLowerCase().includes(q) ||
+      c.notes.toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
+  });
+
+  return (
+    <section
+      id="stakeholder-matrix"
+      aria-labelledby="heading-stakeholder-matrix"
+      className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+    >
+      {/* Header */}
+      <div className="px-4 sm:px-6 py-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2.5">
+            <UserCheck className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+            <h2 id="heading-stakeholder-matrix" className="text-base font-semibold text-slate-900">
+              Stakeholder Matrix &amp; Engagement Tracker — {brief.home.countryName} → {brief.target.countryName}
+            </h2>
+          </div>
+          <p className="text-xs text-slate-600 tabular-nums">
+            Track regulatory &amp; agency contacts, meeting statuses, and outreach notes for {brief.sector} · Persisted locally per corridor
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleResetDefaults}
+            className="h-9 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Reset Dossier Contacts</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddForm((prev) => !prev)}
+            className="h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{showAddForm ? 'Close Form' : 'Add Contact'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Status Summary Metrics */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-slate-200 border-b border-slate-200 text-xs">
+        <div className="bg-white px-4 py-3.5">
+          <p className="text-slate-500">Not Contacted</p>
+          <p className="font-mono text-lg font-semibold text-slate-900 tabular-nums mt-0.5">
+            {counts['not-contacted']}
+          </p>
+        </div>
+        <div className="bg-white px-4 py-3.5">
+          <p className="text-slate-500">Pending Response</p>
+          <p className="font-mono text-lg font-semibold text-amber-800 tabular-nums mt-0.5">
+            {counts['pending-response']}
+          </p>
+        </div>
+        <div className="bg-white px-4 py-3.5">
+          <p className="text-slate-500">Meeting Scheduled</p>
+          <p className="font-mono text-lg font-semibold text-sky-800 tabular-nums mt-0.5">
+            {counts['meeting-scheduled']}
+          </p>
+        </div>
+        <div className="bg-white px-4 py-3.5">
+          <p className="text-slate-500">Cleared / Approved</p>
+          <p className="font-mono text-lg font-semibold text-emerald-800 tabular-nums mt-0.5">
+            {counts.cleared}
+          </p>
+        </div>
+      </div>
+
+      {/* Add Custom Stakeholder Form */}
+      {showAddForm && (
+        <form
+          onSubmit={handleAddContact}
+          className="p-4 sm:p-6 bg-slate-50 border-b border-slate-200 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Add Custom Regulatory / Agency Contact
+            </h3>
+            <span className="text-xs text-slate-500">Saved automatically to local storage</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <label className="space-y-1 text-xs">
+              <span className="font-medium text-slate-700 block">Agency / Regulator Name *</span>
+              <input
+                type="text"
+                required
+                value={newAgency}
+                onChange={(e) => setNewAgency(e.target.value)}
+                placeholder={`e.g., ${brief.target.centralBank.name}`}
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              />
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="font-medium text-slate-700 block">Jurisdiction</span>
+              <select
+                value={newJurisdiction}
+                onChange={(e) =>
+                  setNewJurisdiction(e.target.value as StakeholderContact['jurisdiction'])
+                }
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              >
+                <option value="Target">Target ({brief.target.countryName})</option>
+                <option value="Home">Home ({brief.home.countryName})</option>
+                <option value="Corridor">Cross-Border / Bloc</option>
+              </select>
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="font-medium text-slate-700 block">Initial Status</span>
+              <select
+                value={newStatus}
+                onChange={(e) => setNewStatus(e.target.value as StakeholderStatus)}
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              >
+                {STATUS_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {STAKEHOLDER_STATUS_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="font-medium text-slate-700 block">Role / Permit Mandate</span>
+              <input
+                type="text"
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value)}
+                placeholder="e.g., Sandbox approval or local counsel"
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              />
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="font-medium text-slate-700 block">Contact Person / Desk</span>
+              <input
+                type="text"
+                value={newContactName}
+                onChange={(e) => setNewContactName(e.target.value)}
+                placeholder="e.g., Licensing Desk / Jane Doe"
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              />
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="font-medium text-slate-700 block">Email / Phone / Portal</span>
+              <input
+                type="text"
+                value={newContactDetails}
+                onChange={(e) => setNewContactDetails(e.target.value)}
+                placeholder="e.g., licensing@authority.gov · +260..."
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              />
+            </label>
+          </div>
+
+          <label className="space-y-1 text-xs block">
+            <span className="font-medium text-slate-700 block">Outreach Notes</span>
+            <input
+              type="text"
+              value={newNotes}
+              onChange={(e) => setNewNotes(e.target.value)}
+              placeholder="Next steps, fee quote, or meeting follow-up..."
+              className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+            />
+          </label>
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddForm(false)}
+              className="h-9 px-3.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="h-9 px-4 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg cursor-pointer"
+            >
+              Save Stakeholder
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Filter & Search Toolbar */}
+      <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(['All', ...STATUS_KEYS] as const).map((st) => {
+            const count = st === 'All' ? contacts.length : counts[st];
+            const active = statusFilter === st;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-white text-slate-900 border-slate-300 shadow-xs'
+                    : 'bg-transparent text-slate-600 border-transparent hover:text-slate-900'
+                }`}
+              >
+                {st === 'All' ? 'All' : STAKEHOLDER_STATUS_LABELS[st]} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="relative block w-full md:w-64">
+          <Search
+            className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter agencies, contacts, notes..."
+            aria-label="Filter stakeholders"
+            className="w-full h-8 pl-8 pr-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+          />
+        </label>
+      </div>
+
+      {/* Stakeholder List */}
+      <div className="divide-y divide-slate-200" data-testid="stakeholder-matrix-list">
+        {visibleContacts.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-500">
+            No stakeholders match the current filter. Clear the filter or click &ldquo;Add Contact&rdquo;.
+          </div>
+        ) : (
+          visibleContacts.map((item) => (
+            <div key={item.id} className="p-4 sm:px-6 sm:py-5 space-y-3 hover:bg-slate-50/50">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1 font-medium text-slate-800">
+                      <Building2 className="w-3.5 h-3.5 text-emerald-800 shrink-0" aria-hidden="true" />
+                      <span>{item.jurisdiction} Jurisdiction</span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className={`font-semibold ${STATUS_TEXT_STYLE[item.status]}`}>
+                      {STAKEHOLDER_STATUS_LABELS[item.status]}
+                    </span>
+                    {item.source && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <SourceTag source={item.source} onInspect={onInspectSource} compact />
+                      </>
+                    )}
+                  </div>
+                  <h3 className="text-sm font-semibold text-slate-900">{item.agencyName}</h3>
+                  <p className="text-xs text-slate-600">{item.roleMandate}</p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <select
+                    aria-label={`Engagement status for ${item.agencyName}`}
+                    value={item.status}
+                    onChange={(e) =>
+                      handleUpdateField(item.id, { status: e.target.value as StakeholderStatus })
+                    }
+                    className="h-9 px-3 bg-white border border-slate-300 rounded-md text-xs font-medium text-slate-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  >
+                    {STATUS_KEYS.map((key) => (
+                      <option key={key} value={key}>
+                        {STAKEHOLDER_STATUS_LABELS[key]}
+                      </option>
+                    ))}
+                  </select>
+
+                  {!item.isDefault && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustom(item.id)}
+                      aria-label={`Remove ${item.agencyName}`}
+                      title={`Remove ${item.agencyName}`}
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <label className="space-y-1 text-[11px]">
+                  <span className="font-medium text-slate-500 block">Contact Person / Desk</span>
+                  <input
+                    type="text"
+                    value={item.contactName}
+                    onChange={(e) =>
+                      handleUpdateField(item.id, { contactName: e.target.value })
+                    }
+                    placeholder="Add officer or desk name..."
+                    className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  />
+                </label>
+
+                <label className="space-y-1 text-[11px]">
+                  <span className="font-medium text-slate-500 block">Email / Phone / Portal</span>
+                  <input
+                    type="text"
+                    value={item.contactDetails}
+                    onChange={(e) =>
+                      handleUpdateField(item.id, { contactDetails: e.target.value })
+                    }
+                    placeholder="Add email, phone or portal URL..."
+                    className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  />
+                </label>
+
+                <label className="space-y-1 text-[11px]">
+                  <span className="font-medium text-slate-500 block">Engagement Notes</span>
+                  <input
+                    type="text"
+                    value={item.notes}
+                    onChange={(e) => handleUpdateField(item.id, { notes: e.target.value })}
+                    placeholder="Meeting notes, reference # or next follow-up..."
+                    className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  />
+                </label>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
