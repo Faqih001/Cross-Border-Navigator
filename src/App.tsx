@@ -14,10 +14,13 @@ import {
   Activity,
   Menu,
   X,
+  MapPinned,
+  FileDown,
 } from 'lucide-react';
 import { parseDossierMarkdown } from './lib/dossierParser';
 import { buildLaunchBrief, exportBriefToMarkdown } from './lib/launchBrief';
 import { buildRequiredDocuments } from './lib/founderPlaybook';
+import { generateLaunchBriefPdf } from './lib/pdfExporter';
 import { CountryDossier, SECTORS, SectorName, SourceRef } from './lib/types';
 import { RouteControlBar } from './components/RouteControlBar';
 import { BriefOverviewStrip } from './components/BriefOverviewStrip';
@@ -31,13 +34,14 @@ import { AdvisorChatDrawer } from './components/AdvisorChatDrawer';
 import { MarketExplorerView } from './components/MarketExplorerView';
 import { RegulatoryTimeline } from './components/RegulatoryTimeline';
 import { RiskAssessmentView } from './components/RiskAssessmentView';
+import { ExpansionStrategyMap } from './components/ExpansionStrategyMap';
 
 interface RawDossierPayload {
   fileName: string;
   rawMarkdown: string;
 }
 
-type WorkspaceTab = 'brief' | 'risk' | 'markets' | 'documents' | 'checklist' | 'security';
+type WorkspaceTab = 'brief' | 'risk' | 'map' | 'markets' | 'documents' | 'checklist' | 'security';
 
 function getInitialUrlParams(): {
   home: string;
@@ -60,6 +64,7 @@ function getInitialUrlParams(): {
   const validTabs: WorkspaceTab[] = [
     'brief',
     'risk',
+    'map',
     'markets',
     'documents',
     'checklist',
@@ -328,6 +333,26 @@ export default function App() {
     setExportMenuOpen(false);
   };
 
+  const handleDownloadHighFidelityPdf = () => {
+    if (!brief) return;
+    let verifiedFlags: Record<string, { verified: boolean; note: string }> | undefined;
+    try {
+      const saved = localStorage.getItem(`cbn-verified:${brief.home.id}:${brief.target.id}`);
+      if (saved) {
+        verifiedFlags = JSON.parse(saved) as Record<string, { verified: boolean; note: string }>;
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+    generateLaunchBriefPdf(brief, {
+      allDossiers: dossiers,
+      aiSummary,
+      verifiedFlags,
+      download: true,
+    });
+    setExportMenuOpen(false);
+  };
+
   const handlePrintPdf = () => {
     setExportMenuOpen(false);
     window.print();
@@ -372,7 +397,7 @@ export default function App() {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-5 text-sm font-medium text-slate-600"
+            className="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-medium text-slate-600"
           >
             <button
               type="button"
@@ -386,14 +411,21 @@ export default function App() {
               onClick={() => setActiveWorkspaceTab('risk')}
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Risk Assessment
+              Risk Matrix
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceTab('map')}
+              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Strategy Map
             </button>
             <button
               type="button"
               onClick={() => setActiveWorkspaceTab('markets')}
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Compare Markets
+              Markets
             </button>
             <button
               type="button"
@@ -401,13 +433,6 @@ export default function App() {
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Documents
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveWorkspaceTab('checklist')}
-              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Playbook
             </button>
             <button
               type="button"
@@ -437,15 +462,24 @@ export default function App() {
             {exportMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40"
+                className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40"
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleDownloadHighFidelityPdf}
+                  className="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-900 hover:bg-emerald-50 flex items-center gap-2.5 cursor-pointer"
+                >
+                  <FileDown className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+                  <span>Download High-Fidelity PDF (.pdf)</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"
                   onClick={handleDownloadMarkdown}
                   className="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
                 >
-                  <FileText className="w-4 h-4 text-emerald-800" aria-hidden="true" />
+                  <FileText className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
                   <span>Download Markdown (.md)</span>
                 </button>
                 <button
@@ -454,8 +488,8 @@ export default function App() {
                   onClick={handlePrintPdf}
                   className="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
                 >
-                  <Printer className="w-4 h-4 text-emerald-800" aria-hidden="true" />
-                  <span>Print / Save One-Page PDF</span>
+                  <Printer className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+                  <span>Print View</span>
                 </button>
                 <button
                   type="button"
@@ -464,9 +498,9 @@ export default function App() {
                   className="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer border-t border-slate-100 mt-1 pt-2.5"
                 >
                   {linkCopied ? (
-                    <Check className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                    <Check className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
                   ) : (
-                    <Link2 className="w-4 h-4 text-emerald-800" aria-hidden="true" />
+                    <Link2 className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
                   )}
                   <span>{linkCopied ? 'Corridor Link Copied' : 'Copy Shareable Corridor Link'}</span>
                 </button>
@@ -485,6 +519,7 @@ export default function App() {
               [
                 ['brief', 'Launch Brief'],
                 ['risk', 'Risk Assessment'],
+                ['map', 'Strategy Map'],
                 ['markets', 'Compare Markets'],
                 ['documents', 'Documents Needed'],
                 ['checklist', 'Checklist & Playbook'],
@@ -591,28 +626,28 @@ export default function App() {
           <div
             role="tablist"
             aria-label="Founder workspace sections"
-            className="no-print flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-xl"
+            className="no-print flex flex-wrap items-center gap-1 p-1.5 bg-white border border-slate-200 rounded-xl"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeWorkspaceTab === 'brief'}
               onClick={() => setActiveWorkspaceTab('brief')}
-              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'brief'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Launch Brief &amp; Audit ({brief.verifyFlags.length})</span>
+              <span>Launch Brief ({brief.verifyFlags.length})</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeWorkspaceTab === 'risk'}
               onClick={() => setActiveWorkspaceTab('risk')}
-              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'risk'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -624,37 +659,51 @@ export default function App() {
             <button
               type="button"
               role="tab"
+              aria-selected={activeWorkspaceTab === 'map'}
+              onClick={() => setActiveWorkspaceTab('map')}
+              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeWorkspaceTab === 'map'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <MapPinned className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Strategy Map</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeWorkspaceTab === 'markets'}
               onClick={() => setActiveWorkspaceTab('markets')}
-              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'markets'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               <Globe2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Compare Markets &amp; Tax ({Math.max(0, dossiers.length - 1)})</span>
+              <span>Compare Markets ({Math.max(0, dossiers.length - 1)})</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeWorkspaceTab === 'documents'}
               onClick={() => setActiveWorkspaceTab('documents')}
-              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'documents'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Documents Needed ({requiredDocsCount})</span>
+              <span>Documents ({requiredDocsCount})</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeWorkspaceTab === 'checklist'}
               onClick={() => setActiveWorkspaceTab('checklist')}
-              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'checklist'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -668,14 +717,14 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'security'}
               onClick={() => setActiveWorkspaceTab('security')}
-              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'security'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Security &amp; Vulnerability</span>
+              <span>Security Audit</span>
             </button>
           </div>
         )}
@@ -736,6 +785,16 @@ export default function App() {
 
             {activeWorkspaceTab === 'risk' && (
               <RiskAssessmentView brief={brief} onInspectSource={handleInspectSource} />
+            )}
+
+            {activeWorkspaceTab === 'map' && (
+              <ExpansionStrategyMap
+                brief={brief}
+                dossiers={dossiers}
+                onSelectHome={(nextHome) => setHomeId(nextHome)}
+                onSelectTarget={(nextTarget) => setTargetId(nextTarget)}
+                onInspectSource={handleInspectSource}
+              />
             )}
 
             {activeWorkspaceTab === 'markets' && (

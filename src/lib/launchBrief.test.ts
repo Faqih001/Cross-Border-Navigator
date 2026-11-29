@@ -17,6 +17,8 @@ import {
   screenTargetMarkets,
 } from './marketComparison';
 import { buildRegulatoryTimeline, buildRiskAssessment } from './riskAndTimeline';
+import { AFRICA_ISO_NUMERIC_BY_ID, buildCorridorStrategy } from './strategyMap';
+import { generateLaunchBriefPdf } from './pdfExporter';
 
 const dossierDir = path.resolve(process.cwd(), 'africa-regulatory');
 const tanzaniaRaw = fs.readFileSync(path.join(dossierDir, 'tanzania.md'), 'utf-8');
@@ -244,4 +246,41 @@ test('calculates regulatory timeline lead times and 2x2 risk matrix from parsed 
   assert.ok(risk.countsByCategory.Operational >= 2);
   assert.ok(risk.countsByQuadrant['high-impact-high-prob'] >= 1);
   assert.ok(risk.overallScore >= 40 && risk.overallScore <= 100);
+});
+
+test('computes D3 expansion strategy map ease-of-entry across all 54 dossiers and generates multi-page PDF', () => {
+  const files = fs
+    .readdirSync(dossierDir)
+    .filter((f) => f.endsWith('.md') && !f.startsWith('_') && f.toLowerCase() !== 'readme.md');
+  const allDossiers = files.map((f) =>
+    parseDossierMarkdown(fs.readFileSync(path.join(dossierDir, f), 'utf-8'), f),
+  );
+
+  for (const d of allDossiers) {
+    assert.ok(
+      AFRICA_ISO_NUMERIC_BY_ID[d.id],
+      `Missing ISO numeric mapping for African dossier "${d.id}"`,
+    );
+  }
+
+  const byId = new Map(allDossiers.map((d) => [d.id, d]));
+  const tz = byId.get('tanzania')!;
+  const zm = byId.get('zambia')!;
+  const brief = buildLaunchBrief(tz, zm, 'Agritech');
+
+  const strategy = buildCorridorStrategy(brief, allDossiers, 'Agritech');
+  assert.ok(strategy.easeScore >= 30 && strategy.easeScore <= 100);
+  assert.equal(strategy.commonalities.length, 5);
+  assert.deepEqual(strategy.corridorSharedSubBlocs, ['SADC']);
+  assert.ok(strategy.fellowBlocMarkets.some((m) => m.dossier.id === 'south-africa'));
+
+  const pdfResult = generateLaunchBriefPdf(brief, {
+    allDossiers,
+    aiSummary: 'Summary grounded in tanzania.md §5 and zambia.md §2.',
+    download: false,
+  });
+  assert.equal(pdfResult.pageCount, 4);
+  assert.match(pdfResult.fileName, /^launch-brief-tanzania-to-zambia-agritech\.pdf$/);
+  const pdfOutput = pdfResult.doc.output();
+  assert.ok(pdfOutput.startsWith('%PDF-'));
 });
