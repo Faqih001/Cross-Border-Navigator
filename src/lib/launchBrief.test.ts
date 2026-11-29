@@ -16,6 +16,7 @@ import {
   calculateTaxImpact,
   screenTargetMarkets,
 } from './marketComparison';
+import { buildRegulatoryTimeline, buildRiskAssessment } from './riskAndTimeline';
 
 const dossierDir = path.resolve(process.cwd(), 'africa-regulatory');
 const tanzaniaRaw = fs.readFileSync(path.join(dossierDir, 'tanzania.md'), 'utf-8');
@@ -216,4 +217,31 @@ test('screens all 54 markets, simulates tax/WHT impact, and builds 3-phase launc
   const roadmap = buildLaunchRoadmap(brief);
   assert.equal(roadmap.length, 3);
   assert.match(roadmap[0].tasks.join(' '), /Zambia/i);
+});
+
+test('calculates regulatory timeline lead times and 2x2 risk matrix from parsed dossiers', () => {
+  const tz = parseDossierMarkdown(tanzaniaRaw, 'tanzania.md');
+  const zm = parseDossierMarkdown(zambiaRaw, 'zambia.md');
+  const agroBrief = buildLaunchBrief(tz, zm, 'Agritech');
+  const finBrief = buildLaunchBrief(tz, zm, 'Fintech');
+
+  const agroTimeline = buildRegulatoryTimeline(agroBrief);
+  const finTimeline = buildRegulatoryTimeline(finBrief);
+
+  assert.ok(agroTimeline.totalWeeks >= 7);
+  assert.ok(agroTimeline.milestones.some((m) => m.category === 'Data Protection'));
+  assert.ok(agroTimeline.milestones.some((m) => m.category === 'Sector & Border'));
+
+  // Fintech central bank licensing takes longer than Agritech FX review
+  const agroCb = agroTimeline.milestones.find((m) => m.id === 'tl-central-bank')!;
+  const finCb = finTimeline.milestones.find((m) => m.id === 'tl-central-bank')!;
+  assert.ok(finCb.durationWeeks > agroCb.durationWeeks);
+
+  const risk = buildRiskAssessment(agroBrief);
+  assert.ok(risk.items.length >= 6);
+  assert.ok(risk.countsByCategory.Regulatory >= 2);
+  assert.ok(risk.countsByCategory.Tax >= 2);
+  assert.ok(risk.countsByCategory.Operational >= 2);
+  assert.ok(risk.countsByQuadrant['high-impact-high-prob'] >= 1);
+  assert.ok(risk.overallScore >= 40 && risk.overallScore <= 100);
 });

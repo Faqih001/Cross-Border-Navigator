@@ -31,7 +31,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full min-w-[620px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-600">
                 <th className="py-3 px-6 w-48">Regulatory Role</th>
@@ -174,7 +174,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full min-w-[620px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-600">
                 <th className="py-3 px-6 w-52">Tax / Fiscal Item</th>
@@ -298,7 +298,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div className="space-y-1">
                 <p className="text-xs font-medium text-slate-500">{home.countryName} Official</p>
                 <p className="font-semibold text-slate-900">
@@ -352,7 +352,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div className="space-y-1">
                 <p className="text-xs font-medium text-slate-500">{home.countryName} Blocs</p>
                 <p className="font-medium text-slate-900">

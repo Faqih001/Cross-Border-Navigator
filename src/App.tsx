@@ -11,6 +11,9 @@ import {
   Globe2,
   Link2,
   Check,
+  Activity,
+  Menu,
+  X,
 } from 'lucide-react';
 import { parseDossierMarkdown } from './lib/dossierParser';
 import { buildLaunchBrief, exportBriefToMarkdown } from './lib/launchBrief';
@@ -26,13 +29,15 @@ import { DocumentsNeededView } from './components/DocumentsNeededView';
 import { PlaybookAndSecurityView } from './components/PlaybookAndSecurityView';
 import { AdvisorChatDrawer } from './components/AdvisorChatDrawer';
 import { MarketExplorerView } from './components/MarketExplorerView';
+import { RegulatoryTimeline } from './components/RegulatoryTimeline';
+import { RiskAssessmentView } from './components/RiskAssessmentView';
 
 interface RawDossierPayload {
   fileName: string;
   rawMarkdown: string;
 }
 
-type WorkspaceTab = 'brief' | 'markets' | 'documents' | 'checklist' | 'security';
+type WorkspaceTab = 'brief' | 'risk' | 'markets' | 'documents' | 'checklist' | 'security';
 
 function getInitialUrlParams(): {
   home: string;
@@ -52,7 +57,14 @@ function getInitialUrlParams(): {
   const sector: SectorName = (SECTORS as readonly string[]).includes(rawSector)
     ? (rawSector as SectorName)
     : 'Agritech';
-  const validTabs: WorkspaceTab[] = ['brief', 'markets', 'documents', 'checklist', 'security'];
+  const validTabs: WorkspaceTab[] = [
+    'brief',
+    'risk',
+    'markets',
+    'documents',
+    'checklist',
+    'security',
+  ];
   const tab: WorkspaceTab = validTabs.includes(rawTab as WorkspaceTab)
     ? (rawTab as WorkspaceTab)
     : 'brief';
@@ -84,6 +96,7 @@ export default function App() {
   const [importOpen, setImportOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -331,20 +344,35 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col overflow-x-clip">
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="no-print bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-          <a
-            href="#top"
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 font-display"
-          >
-            Cross-Border Navigator
-          </a>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-8">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
+              aria-label="Toggle navigation menu"
+              className="lg:hidden p-2 -ml-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
+            >
+              {mobileNavOpen ? (
+                <X className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <Menu className="w-5 h-5" aria-hidden="true" />
+              )}
+            </button>
+            <a
+              href="#top"
+              className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 font-display truncate"
+            >
+              Cross-Border Navigator
+            </a>
+          </div>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+            className="hidden lg:flex items-center gap-5 text-sm font-medium text-slate-600"
           >
             <button
               type="button"
@@ -352,6 +380,13 @@ export default function App() {
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Launch Brief
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceTab('risk')}
+              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Risk Assessment
             </button>
             <button
               type="button"
@@ -393,7 +428,7 @@ export default function App() {
               onClick={() => setExportMenuOpen((open) => !open)}
               disabled={!brief}
               aria-expanded={exportMenuOpen}
-              className="h-9 px-4 inline-flex items-center gap-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+              className="h-9 px-3 sm:px-4 inline-flex items-center gap-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Export Brief</span>
@@ -439,6 +474,53 @@ export default function App() {
             )}
           </div>
         </div>
+
+        {/* Mobile & Tablet Navigation Drawer */}
+        {mobileNavOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-medium text-slate-700"
+          >
+            {(
+              [
+                ['brief', 'Launch Brief'],
+                ['risk', 'Risk Assessment'],
+                ['markets', 'Compare Markets'],
+                ['documents', 'Documents Needed'],
+                ['checklist', 'Checklist & Playbook'],
+                ['security', 'Security Audit'],
+              ] as const
+            ).map(([tabKey, label]) => (
+              <button
+                key={tabKey}
+                type="button"
+                onClick={() => {
+                  setActiveWorkspaceTab(tabKey);
+                  setMobileNavOpen(false);
+                }}
+                className={`px-3 py-2 rounded-lg text-left border cursor-pointer ${
+                  activeWorkspaceTab === tabKey
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                if (targetDossier) setDrawerFile(targetDossier.fileName);
+                setHighlightedSource(null);
+                setDrawerOpen(true);
+                setMobileNavOpen(false);
+              }}
+              className="col-span-2 sm:col-span-3 px-3 py-2 rounded-lg text-left border border-emerald-200 bg-emerald-50 text-emerald-900 cursor-pointer"
+            >
+              Inspect Source Markdown Dossiers ({dossiers.length})
+            </button>
+          </nav>
+        )}
       </header>
 
       <main id="top" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -516,7 +598,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'brief'}
               onClick={() => setActiveWorkspaceTab('brief')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'brief'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -528,9 +610,23 @@ export default function App() {
             <button
               type="button"
               role="tab"
+              aria-selected={activeWorkspaceTab === 'risk'}
+              onClick={() => setActiveWorkspaceTab('risk')}
+              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeWorkspaceTab === 'risk'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Risk Assessment</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeWorkspaceTab === 'markets'}
               onClick={() => setActiveWorkspaceTab('markets')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'markets'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -544,7 +640,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'documents'}
               onClick={() => setActiveWorkspaceTab('documents')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'documents'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -558,7 +654,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'checklist'}
               onClick={() => setActiveWorkspaceTab('checklist')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'checklist'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -572,7 +668,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'security'}
               onClick={() => setActiveWorkspaceTab('security')}
-              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeWorkspaceTab === 'security'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -626,6 +722,8 @@ export default function App() {
 
                 <BriefSections brief={brief} onInspectSource={handleInspectSource} />
 
+                <RegulatoryTimeline brief={brief} onInspectSource={handleInspectSource} />
+
                 <VerifyFirstPanel
                   homeId={brief.home.id}
                   targetId={brief.target.id}
@@ -634,6 +732,10 @@ export default function App() {
                   onInspectSource={handleInspectSource}
                 />
               </div>
+            )}
+
+            {activeWorkspaceTab === 'risk' && (
+              <RiskAssessmentView brief={brief} onInspectSource={handleInspectSource} />
             )}
 
             {activeWorkspaceTab === 'markets' && (

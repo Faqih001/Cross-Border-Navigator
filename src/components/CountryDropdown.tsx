@@ -107,7 +107,7 @@ export function CountryDropdown({
       {isOpen && (
         <div
           style={{ top: '100%' }}
-          className="absolute left-0 mt-1.5 w-full min-w-[260px] z-40 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden"
+          className="absolute left-0 mt-1.5 w-full sm:min-w-[260px] z-40 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden"
         >
           <div className="p-2 border-b border-slate-200 bg-slate-50">
             <div className="relative">
