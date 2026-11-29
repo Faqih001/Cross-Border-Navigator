@@ -10,6 +10,12 @@ import {
   buildRequiredDocuments,
   buildSecurityAuditFindings,
 } from './founderPlaybook';
+import {
+  BENCHMARK_CORRIDORS,
+  buildLaunchRoadmap,
+  calculateTaxImpact,
+  screenTargetMarkets,
+} from './marketComparison';
 
 const dossierDir = path.resolve(process.cwd(), 'africa-regulatory');
 const tanzaniaRaw = fs.readFileSync(path.join(dossierDir, 'tanzania.md'), 'utf-8');
@@ -158,4 +164,47 @@ Tax-planning considerations: Verify rules.`;
   const md = exportBriefToMarkdown(brief);
   assert.match(md, /kenya\.md/);
   assert.match(md, /tanzania\.md/);
+});
+
+test('screens all 54 markets, simulates tax/WHT impact, and builds 3-phase launch roadmap', () => {
+  const files = fs
+    .readdirSync(dossierDir)
+    .filter((f) => f.endsWith('.md') && !f.startsWith('_') && f.toLowerCase() !== 'readme.md');
+  const allDossiers = files.map((f) =>
+    parseDossierMarkdown(fs.readFileSync(path.join(dossierDir, f), 'utf-8'), f),
+  );
+  const byId = new Map(allDossiers.map((d) => [d.id, d]));
+
+  for (const corridor of BENCHMARK_CORRIDORS) {
+    assert.ok(byId.has(corridor.homeId), `Missing home ${corridor.homeId}`);
+    assert.ok(byId.has(corridor.targetId), `Missing target ${corridor.targetId}`);
+  }
+
+  const tz = byId.get('tanzania')!;
+  const zm = byId.get('zambia')!;
+  const screened = screenTargetMarkets(tz, allDossiers, 'Agritech');
+  assert.equal(screened.length, allDossiers.length - 1);
+
+  const zambiaRow = screened.find((r) => r.dossier.id === 'zambia');
+  assert.ok(zambiaRow, 'Zambia should appear in screened markets');
+  assert.deepEqual(zambiaRow.sharedSubBlocs, ['SADC']);
+  assert.equal(zambiaRow.vatDeltaPp, -2);
+
+  const brief = buildLaunchBrief(tz, zm, 'Agritech');
+  const impact = calculateTaxImpact(brief, {
+    annualRevenueUsd: 500000,
+    profitMarginPct: 20,
+    repatriateSharePct: 50,
+    whtRatePct: 10,
+  });
+  // Pre-tax profit = $100,000, CIT = 30% ($30,000), After-CIT = $70,000, WHT 10% on 50% ($35,000) = $3,500
+  assert.equal(impact.home.corporateTaxUsd, 30000);
+  assert.equal(impact.target.corporateTaxUsd, 30000);
+  assert.equal(impact.target.withholdingTaxUsd, 3500);
+  assert.equal(impact.target.netRetainedUsd, 66500);
+  assert.equal(impact.vatCashflowDeltaUsd, -10000);
+
+  const roadmap = buildLaunchRoadmap(brief);
+  assert.equal(roadmap.length, 3);
+  assert.match(roadmap[0].tasks.join(' '), /Zambia/i);
 });

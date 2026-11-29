@@ -8,11 +8,14 @@ import {
   ClipboardCheck,
   ShieldCheck,
   Compass,
+  Globe2,
+  Link2,
+  Check,
 } from 'lucide-react';
 import { parseDossierMarkdown } from './lib/dossierParser';
 import { buildLaunchBrief, exportBriefToMarkdown } from './lib/launchBrief';
 import { buildRequiredDocuments } from './lib/founderPlaybook';
-import { CountryDossier, SectorName, SourceRef } from './lib/types';
+import { CountryDossier, SECTORS, SectorName, SourceRef } from './lib/types';
 import { RouteControlBar } from './components/RouteControlBar';
 import { BriefOverviewStrip } from './components/BriefOverviewStrip';
 import { BriefSections } from './components/BriefSections';
@@ -22,24 +25,52 @@ import { ImportDossierModal } from './components/ImportDossierModal';
 import { DocumentsNeededView } from './components/DocumentsNeededView';
 import { PlaybookAndSecurityView } from './components/PlaybookAndSecurityView';
 import { AdvisorChatDrawer } from './components/AdvisorChatDrawer';
+import { MarketExplorerView } from './components/MarketExplorerView';
 
 interface RawDossierPayload {
   fileName: string;
   rawMarkdown: string;
 }
 
-type WorkspaceTab = 'brief' | 'documents' | 'checklist' | 'security';
+type WorkspaceTab = 'brief' | 'markets' | 'documents' | 'checklist' | 'security';
+
+function getInitialUrlParams(): {
+  home: string;
+  target: string;
+  sector: SectorName;
+  tab: WorkspaceTab;
+} {
+  if (typeof window === 'undefined') {
+    return { home: 'tanzania', target: 'zambia', sector: 'Agritech', tab: 'brief' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawHome = params.get('home') || 'tanzania';
+  const rawTarget = params.get('target') || 'zambia';
+  const rawSector = params.get('sector') || 'Agritech';
+  const rawTab = params.get('tab') || 'brief';
+
+  const sector: SectorName = (SECTORS as readonly string[]).includes(rawSector)
+    ? (rawSector as SectorName)
+    : 'Agritech';
+  const validTabs: WorkspaceTab[] = ['brief', 'markets', 'documents', 'checklist', 'security'];
+  const tab: WorkspaceTab = validTabs.includes(rawTab as WorkspaceTab)
+    ? (rawTab as WorkspaceTab)
+    : 'brief';
+
+  return { home: rawHome, target: rawTarget, sector, tab };
+}
 
 export default function App() {
+  const initialParams = useMemo(() => getInitialUrlParams(), []);
   const [dossiers, setDossiers] = useState<CountryDossier[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [homeId, setHomeId] = useState<string>('tanzania');
-  const [targetId, setTargetId] = useState<string>('zambia');
-  const [sector, setSector] = useState<SectorName>('Agritech');
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<WorkspaceTab>('brief');
+  const [homeId, setHomeId] = useState<string>(initialParams.home);
+  const [targetId, setTargetId] = useState<string>(initialParams.target);
+  const [sector, setSector] = useState<SectorName>(initialParams.sector);
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<WorkspaceTab>(initialParams.tab);
 
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [aiModel, setAiModel] = useState<string | null>(null);
@@ -53,6 +84,7 @@ export default function App() {
   const [importOpen, setImportOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   const fetchDiskDossiers = useCallback(async (isManualRefresh = false) => {
@@ -118,6 +150,17 @@ export default function App() {
     setAiModel(null);
     setAiError(null);
   }, [homeId, targetId, sector]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || dossiers.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set('home', homeId);
+    params.set('target', targetId);
+    params.set('sector', sector);
+    params.set('tab', activeWorkspaceTab);
+    const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+  }, [homeId, targetId, sector, activeWorkspaceTab, dossiers.length]);
 
   const homeDossier = useMemo(
     () => dossiers.find((d) => d.id === homeId) || dossiers[0],
@@ -268,6 +311,16 @@ export default function App() {
     window.print();
   };
 
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
@@ -290,6 +343,13 @@ export default function App() {
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Launch Brief
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceTab('markets')}
+              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Compare Markets
             </button>
             <button
               type="button"
@@ -333,7 +393,7 @@ export default function App() {
             {exportMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40"
+                className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40"
               >
                 <button
                   type="button"
@@ -352,6 +412,19 @@ export default function App() {
                 >
                   <Printer className="w-4 h-4 text-emerald-800" aria-hidden="true" />
                   <span>Print / Save One-Page PDF</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleCopyShareLink}
+                  className="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer border-t border-slate-100 mt-1 pt-2.5"
+                >
+                  {linkCopied ? (
+                    <Check className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                  ) : (
+                    <Link2 className="w-4 h-4 text-emerald-800" aria-hidden="true" />
+                  )}
+                  <span>{linkCopied ? 'Corridor Link Copied' : 'Copy Shareable Corridor Link'}</span>
                 </button>
               </div>
             )}
@@ -446,6 +519,20 @@ export default function App() {
             <button
               type="button"
               role="tab"
+              aria-selected={activeWorkspaceTab === 'markets'}
+              onClick={() => setActiveWorkspaceTab('markets')}
+              className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeWorkspaceTab === 'markets'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Globe2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Compare Markets &amp; Tax ({Math.max(0, dossiers.length - 1)})</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeWorkspaceTab === 'documents'}
               onClick={() => setActiveWorkspaceTab('documents')}
               className={`px-4 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -531,11 +618,31 @@ export default function App() {
                 <BriefSections brief={brief} onInspectSource={handleInspectSource} />
 
                 <VerifyFirstPanel
+                  homeId={brief.home.id}
+                  targetId={brief.target.id}
                   flags={brief.verifyFlags}
                   activeSector={brief.sector}
                   onInspectSource={handleInspectSource}
                 />
               </div>
+            )}
+
+            {activeWorkspaceTab === 'markets' && (
+              <MarketExplorerView
+                brief={brief}
+                dossiers={dossiers}
+                onSelectCorridor={(nextHome, nextTarget, nextSector) => {
+                  setHomeId(nextHome);
+                  setTargetId(nextTarget);
+                  setSector(nextSector);
+                  setActiveWorkspaceTab('brief');
+                }}
+                onSelectTarget={(nextTarget) => {
+                  setTargetId(nextTarget);
+                  setActiveWorkspaceTab('brief');
+                }}
+                onInspectSource={handleInspectSource}
+              />
             )}
 
             {activeWorkspaceTab === 'documents' && (

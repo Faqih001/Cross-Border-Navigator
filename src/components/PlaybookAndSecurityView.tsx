@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardCheck, ShieldCheck, Download, CheckSquare, Square, FileCode2 } from 'lucide-react';
+import {
+  ClipboardCheck,
+  ShieldCheck,
+  Download,
+  CheckSquare,
+  Square,
+  FileCode2,
+  CalendarClock,
+} from 'lucide-react';
 import {
   buildDynamicChecklistMarkdown,
   buildDynamicVulnerabilityMarkdown,
   buildPlaybookChecklistSections,
   buildSecurityAuditFindings,
 } from '../lib/founderPlaybook';
+import { buildLaunchRoadmap } from '../lib/marketComparison';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
 
@@ -39,6 +48,7 @@ export function PlaybookAndSecurityView({
 }: PlaybookAndSecurityViewProps) {
   const checklistSections = useMemo(() => buildPlaybookChecklistSections(brief), [brief]);
   const securityFindings = useMemo(() => buildSecurityAuditFindings(brief), [brief]);
+  const roadmapPhases = useMemo(() => buildLaunchRoadmap(brief), [brief]);
   const storageKey = `cbn-playbook:${brief.home.id}:${brief.target.id}:${brief.sector}`;
 
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>({});
@@ -85,6 +95,47 @@ export function PlaybookAndSecurityView({
 
     return (
       <div className="space-y-6">
+        <section
+          aria-labelledby="heading-launch-roadmap"
+          className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+        >
+          <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <CalendarClock className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+              <h2 id="heading-launch-roadmap" className="text-base font-semibold text-slate-900">
+                8-Week Cross-Border Launch Sequence ({brief.home.countryName} → {brief.target.countryName})
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">
+              Sequenced by dependency: Diligence → Licensing → Border Go-Live
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+            {roadmapPhases.map((phase) => (
+              <div key={phase.phase} className="p-5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900">{phase.phase}</h3>
+                  <span className="font-mono text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded px-2 py-0.5 whitespace-nowrap shrink-0">
+                    {phase.window}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">{phase.focus}</p>
+                <ul className="space-y-1.5 pt-1">
+                  {phase.tasks.map((task, idx) => (
+                    <li key={idx} className="text-xs text-slate-700 flex items-start gap-2 leading-relaxed">
+                      <span className="font-mono text-emerald-800 font-semibold shrink-0">
+                        0{idx + 1}.
+                      </span>
+                      <span>{task}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section
           aria-labelledby="heading-playbook-checklist"
           className="bg-white border border-slate-200 rounded-xl overflow-hidden"
