@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Smartphone, WifiOff } from 'lucide-react';
+import { BTN_PRIMARY_DARK, BTN_SECONDARY, BTN_SOFT_EMERALD } from './uiButton';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -93,7 +94,7 @@ export function PWAInstallButton({ className = '' }: { className?: string }) {
       <button
         type="button"
         onClick={install}
-        className={`h-10 px-3.5 inline-flex items-center gap-2 text-xs font-medium text-emerald-950 bg-emerald-100 border border-emerald-300 rounded-lg hover:bg-emerald-200/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${className}`}
+        className={`${BTN_SOFT_EMERALD} ${className}`}
       >
         <Download className="w-3.5 h-3.5" aria-hidden="true" />
         <span>Install App</span>
@@ -107,7 +108,7 @@ export function PWAInstallButton({ className = '' }: { className?: string }) {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className={`h-10 px-3.5 inline-flex items-center gap-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${className}`}
+          className={`${BTN_SECONDARY} ${className}`}
         >
           <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Install on iOS</span>
@@ -127,7 +128,7 @@ export function PWAInstallButton({ className = '' }: { className?: string }) {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="w-full h-9 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 cursor-pointer"
+                className={`${BTN_PRIMARY_DARK} w-full`}
               >
                 Close
               </button>

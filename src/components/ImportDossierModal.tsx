@@ -1,6 +1,13 @@
 import { useState, ChangeEvent } from 'react';
 import { X, Upload, FilePlus2, FolderOpen, Search, RefreshCw, Eye } from 'lucide-react';
 import { CountryDossier } from '../lib/types';
+import {
+  BTN_COMPACT_OUTLINE,
+  BTN_ICON,
+  BTN_PRIMARY_EMERALD,
+  BTN_SECONDARY,
+  BTN_SOFT_EMERALD,
+} from './uiButton';
 
 interface ImportDossierModalProps {
   isOpen: boolean;
@@ -122,9 +129,9 @@ export function ImportDossierModal({
       aria-label="Manage country markdown dossiers"
       className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[1px]"
     >
-      <div className="w-full max-w-3xl max-h-[88vh] bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden flex flex-col">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-          <div>
+      <div className="w-full max-w-3xl max-h-[90vh] bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden flex flex-col">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-900">
               Country Dossier Manager (.md)
             </h2>
@@ -136,19 +143,19 @@ export function ImportDossierModal({
             type="button"
             onClick={onClose}
             aria-label="Close dossier manager"
-            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
+            className={BTN_ICON}
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Mode Tabs */}
-        <div className="px-6 pt-3 pb-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+        <div className="px-4 sm:px-6 pt-3 pb-3 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveTab('folder')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[30px] px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeTab === 'folder'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -160,7 +167,7 @@ export function ImportDossierModal({
             <button
               type="button"
               onClick={() => setActiveTab('upload')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[30px] px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeTab === 'upload'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -176,7 +183,7 @@ export function ImportDossierModal({
               type="button"
               onClick={handleRefresh}
               disabled={refreshing}
-              className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer disabled:opacity-60"
+              className={`${BTN_COMPACT_OUTLINE} w-full sm:w-auto`}
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`}
@@ -188,13 +195,13 @@ export function ImportDossierModal({
         </div>
 
         {error && (
-          <div className="mx-6 mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-800">
+          <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-800">
             {error}
           </div>
         )}
 
         {activeTab === 'folder' ? (
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
             <div className="relative">
               <Search
                 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
@@ -243,7 +250,7 @@ export function ImportDossierModal({
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                         <button
                           type="button"
                           onClick={() => {
@@ -251,7 +258,7 @@ export function ImportDossierModal({
                             onClose();
                           }}
                           disabled={isHome}
-                          className="h-8 px-2.5 text-xs font-medium border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-md cursor-pointer disabled:opacity-40"
+                          className={`${BTN_COMPACT_OUTLINE} flex-1 sm:flex-initial`}
                         >
                           Set Home
                         </button>
@@ -262,7 +269,7 @@ export function ImportDossierModal({
                             onClose();
                           }}
                           disabled={isTarget}
-                          className="h-8 px-2.5 text-xs font-medium border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 rounded-md cursor-pointer disabled:opacity-40"
+                          className="h-9 sm:h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-1 sm:flex-initial focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                         >
                           Set Target
                         </button>
@@ -273,7 +280,7 @@ export function ImportDossierModal({
                             onClose();
                           }}
                           aria-label={`Inspect ${d.fileName}`}
-                          className="h-8 px-2.5 text-xs font-medium border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-md inline-flex items-center gap-1 cursor-pointer"
+                          className={BTN_COMPACT_OUTLINE}
                         >
                           <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>View</span>
@@ -286,7 +293,7 @@ export function ImportDossierModal({
             </div>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
             <label className="flex items-center gap-2.5 text-xs font-medium text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
@@ -363,18 +370,18 @@ export function ImportDossierModal({
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-10 px-4 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+                  className={`${BTN_SECONDARY} w-full sm:w-auto`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-10 px-4 inline-flex items-center gap-2 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg cursor-pointer disabled:opacity-60"
+                  className={`${BTN_PRIMARY_EMERALD} w-full sm:w-auto`}
                 >
                   <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Parse &amp; Add Dossier</span>

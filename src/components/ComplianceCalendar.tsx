@@ -8,6 +8,7 @@ import {
 } from '../lib/complianceCalendar';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
+import { BTN_COMPACT_OUTLINE, BTN_FILTER, BTN_PRIMARY_DARK } from './uiButton';
 
 interface ComplianceCalendarProps {
   brief: LaunchBrief;
@@ -72,7 +73,7 @@ export function ComplianceCalendar({ brief, onInspectSource }: ComplianceCalenda
           type="button"
           onClick={handleExportAll}
           disabled={visibleEvents.length === 0}
-          className="no-print h-9 px-3.5 inline-flex items-center gap-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 self-start lg:self-auto"
+          className={`${BTN_PRIMARY_DARK} no-print w-full sm:w-auto`}
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Export Calendar (.ics)</span>
@@ -80,8 +81,8 @@ export function ComplianceCalendar({ brief, onInspectSource }: ComplianceCalenda
       </div>
 
       {/* Filter Bar */}
-      <div className="no-print px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="no-print px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5 sm:pb-0">
           {cadences.map((cad) => {
             const count =
               cad === 'All' ? events.length : events.filter((e) => e.cadence === cad).length;
@@ -91,7 +92,7 @@ export function ComplianceCalendar({ brief, onInspectSource }: ComplianceCalenda
                 key={cad}
                 type="button"
                 onClick={() => setCadenceFilter(cad)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`${BTN_FILTER} ${
                   active
                     ? 'bg-white text-slate-900 border-slate-300 shadow-xs'
                     : 'bg-transparent text-slate-600 border-transparent hover:text-slate-900'
@@ -114,12 +115,12 @@ export function ComplianceCalendar({ brief, onInspectSource }: ComplianceCalenda
             key={ev.id}
             className="p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
           >
-            <div className="flex items-start gap-3.5 min-w-0 flex-1">
-              <div className="w-24 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-center font-mono">
+            <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
+              <div className="w-full sm:w-24 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex sm:block items-center justify-between sm:text-center font-mono">
                 <p className="text-[11px] font-semibold text-emerald-900 uppercase">
                   {ev.cadence}
                 </p>
-                <p className="text-xs font-semibold text-slate-900 tabular-nums mt-0.5">
+                <p className="text-xs font-semibold text-slate-900 tabular-nums sm:mt-0.5">
                   {ev.dueDisplay}
                 </p>
               </div>
@@ -145,7 +146,7 @@ export function ComplianceCalendar({ brief, onInspectSource }: ComplianceCalenda
               <button
                 type="button"
                 onClick={() => handleExportSingle(ev)}
-                className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className={BTN_COMPACT_OUTLINE}
               >
                 <CalendarPlus className="w-3.5 h-3.5 text-emerald-800" aria-hidden="true" />
                 <span>Add (.ics)</span>

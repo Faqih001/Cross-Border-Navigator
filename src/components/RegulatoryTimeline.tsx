@@ -3,6 +3,7 @@ import { Clock, Layers } from 'lucide-react';
 import { buildRegulatoryTimeline, TimelineMilestone } from '../lib/riskAndTimeline';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
+import { BTN_FILTER } from './uiButton';
 
 interface RegulatoryTimelineProps {
   brief: LaunchBrief;
@@ -60,13 +61,13 @@ export function RegulatoryTimeline({ brief, onInspectSource }: RegulatoryTimelin
           </p>
         </div>
 
-        <div className="no-print flex flex-wrap items-center gap-1.5 xl:shrink-0">
+        <div className="no-print flex items-center gap-1.5 overflow-x-auto sm:flex-wrap xl:shrink-0 pb-0.5 sm:pb-0">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
-              className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`${BTN_FILTER} ${
                 categoryFilter === cat
                   ? 'bg-slate-900 text-white border-slate-900'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white hover:text-slate-900'

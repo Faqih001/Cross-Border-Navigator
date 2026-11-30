@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, FileCode2, Search, RefreshCw, Database, WifiOff, AlertTriangle } from 'lucide-react';
 import { CountryDossier, SourceRef, VerifyFlag } from '../lib/types';
 import { describeSyncStatus, SyncOrigin } from '../lib/syncAndConnectivity';
+import { BTN_ICON, BTN_SECONDARY } from './uiButton';
 
 interface DossierDrawerProps {
   isOpen: boolean;
@@ -126,7 +127,7 @@ export function DossierDrawer({
       className="no-print fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]"
     >
       <div className="w-full max-w-3xl bg-white h-full border-l border-slate-200 flex flex-col shadow-xl">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <FileCode2 className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
@@ -143,7 +144,7 @@ export function DossierDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close source dossier inspector"
-            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className={BTN_ICON}
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -152,7 +153,7 @@ export function DossierDrawer({
         {/* IndexedDB & Server Sync Status Bar */}
         <div
           aria-label="IndexedDB synchronization status"
-          className={`px-6 py-2.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
+          className={`px-4 sm:px-6 py-2.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
             syncStatus.state === 'error' || syncStatus.state === 'offline'
               ? 'bg-amber-50/70 text-amber-950'
               : 'bg-white text-slate-700'
@@ -197,7 +198,7 @@ export function DossierDrawer({
             type="button"
             onClick={onManualRefreshSync}
             disabled={isSyncing}
-            className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200/80 border border-slate-300 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+            className={`${BTN_SECONDARY} w-full sm:w-auto`}
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`}
@@ -208,7 +209,7 @@ export function DossierDrawer({
         </div>
 
         {/* File search & active route quick-jump */}
-        <div className="px-6 py-2.5 border-b border-slate-200 bg-slate-50 space-y-2">
+        <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 bg-slate-50 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="relative flex-1 min-w-[200px] max-w-xs">
               <Search
@@ -278,7 +279,7 @@ export function DossierDrawer({
 
         {/* Section jump bar */}
         {sectionAnchors.length > 0 && (
-          <div className="px-6 py-2 border-b border-slate-200 bg-white flex items-center gap-1.5 overflow-x-auto">
+          <div className="px-4 sm:px-6 py-2 border-b border-slate-200 bg-white flex items-center gap-1.5 overflow-x-auto">
             <span className="text-[11px] font-medium text-slate-500 mr-1 whitespace-nowrap">
               Jump to:
             </span>

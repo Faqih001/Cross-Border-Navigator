@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ShieldAlert, AlertTriangle, Info, CheckCircle2, Circle } from 'lucide-react';
 import { FlagSeverity, SectorName, SourceRef, VerifyFlag } from '../lib/types';
 import { SourceTag } from './SourceTag';
+import { BTN_COMPACT_EMERALD, BTN_COMPACT_OUTLINE, BTN_FILTER } from './uiButton';
 
 export interface VerifiedFlagEntry {
   verified: boolean;
@@ -79,7 +80,7 @@ export function VerifyFirstPanel({
       aria-labelledby="heading-verify-first"
       className="bg-white border border-slate-200 rounded-xl overflow-hidden"
     >
-      <div className="px-6 py-5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="px-4 sm:px-6 py-5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" aria-hidden="true" />
@@ -95,11 +96,11 @@ export function VerifyFirstPanel({
 
         <div className="no-print flex flex-wrap items-center gap-2.5">
           {/* Scope segmented control */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg max-w-full overflow-x-auto">
             <button
               type="button"
               onClick={() => setScopeFilter('all')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[30px] px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 scopeFilter === 'all'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -110,7 +111,7 @@ export function VerifyFirstPanel({
             <button
               type="button"
               onClick={() => setScopeFilter('relevant')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[30px] px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 scopeFilter === 'relevant'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -121,13 +122,13 @@ export function VerifyFirstPanel({
           </div>
 
           {/* Severity segmented control */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg max-w-full overflow-x-auto">
             {(['all', 'critical', 'warning', 'info'] as const).map((sev) => (
               <button
                 key={sev}
                 type="button"
                 onClick={() => setSeverityFilter(sev)}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[34px] sm:min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                   severityFilter === sev
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -147,10 +148,10 @@ export function VerifyFirstPanel({
           <button
             type="button"
             onClick={() => setHideVerified((prev) => !prev)}
-            className={`h-8 px-3 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`${BTN_FILTER} ${
               hideVerified
                 ? 'bg-emerald-50 border-emerald-700 text-emerald-900'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
             }`}
           >
             {hideVerified ? 'Showing Open Only' : 'Hide Verified'}
@@ -169,7 +170,7 @@ export function VerifyFirstPanel({
             return (
               <article
                 key={flag.id}
-                className={`p-6 space-y-2.5 transition-colors ${
+                className={`p-4 sm:p-6 space-y-2.5 transition-colors ${
                   entry.verified ? 'bg-emerald-50/30' : 'hover:bg-slate-50/50'
                 }`}
               >
@@ -199,18 +200,14 @@ export function VerifyFirstPanel({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <SourceTag source={flag.source} onInspect={onInspectSource} />
                     <button
                       type="button"
                       onClick={() =>
                         updateVerifiedEntry(flag.id, { verified: !entry.verified })
                       }
-                      className={`no-print h-7 px-2.5 text-xs font-medium rounded-md border inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        entry.verified
-                          ? 'bg-emerald-800 text-white border-emerald-800'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                      }`}
+                      className={`no-print ${entry.verified ? BTN_COMPACT_EMERALD : BTN_COMPACT_OUTLINE}`}
                     >
                       {entry.verified ? (
                         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />

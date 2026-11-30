@@ -60,7 +60,7 @@ export function OfflineConnectivityGuard({
         role="status"
         aria-live="polite"
         aria-label="Offline Connectivity Guard — Connection Restored"
-        className="no-print bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-3.5 flex items-center justify-between gap-4 text-xs text-emerald-950"
+        className="no-print bg-emerald-50 border border-emerald-200 rounded-xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-4 text-xs text-emerald-950"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <Wifi className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
@@ -92,7 +92,7 @@ export function OfflineConnectivityGuard({
       role="status"
       aria-live="polite"
       aria-label="Offline Connectivity Guard"
-      className="no-print bg-amber-50 border border-amber-300 rounded-xl px-5 py-4 space-y-3 text-slate-900"
+      className="no-print bg-amber-50 border border-amber-300 rounded-xl px-4 sm:px-5 py-4 space-y-3 text-slate-900"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
@@ -115,7 +115,7 @@ export function OfflineConnectivityGuard({
           type="button"
           onClick={() => setDismissedOffline(true)}
           aria-label="Dismiss offline connectivity banner"
-          className="px-2.5 py-1 text-xs font-medium text-amber-900 hover:text-amber-950 hover:bg-amber-100 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="h-8 px-3 text-xs font-medium text-amber-900 hover:text-amber-950 hover:bg-amber-100 border border-amber-300/70 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
         >
           Dismiss
         </button>

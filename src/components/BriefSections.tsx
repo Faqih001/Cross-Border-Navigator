@@ -18,7 +18,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         aria-labelledby="heading-regulators"
         className="bg-white border border-slate-200 rounded-xl overflow-hidden print-break-inside-avoid"
       >
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <Landmark className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
             <h2 id="heading-regulators" className="text-base font-semibold text-slate-900">
@@ -30,7 +30,30 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) */}
+        <div className="md:hidden divide-y divide-slate-200 text-sm">
+          {regulators.map((row) => (
+            <div key={row.role} className="p-4 space-y-3">
+              <h3 className="font-semibold text-slate-900">{row.role}</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                  <span className="font-medium text-slate-500 block">Home: {home.countryName}</span>
+                  <p className="font-medium text-slate-800">{row.homeName}</p>
+                  <SourceTag source={row.homeSource} onInspect={onInspectSource} compact />
+                </div>
+                <div className="p-2.5 rounded-lg bg-emerald-50/40 border border-emerald-200 space-y-1.5">
+                  <span className="font-medium text-emerald-800 block">Target: {target.countryName}</span>
+                  <p className="font-semibold text-emerald-900">{row.targetName}</p>
+                  <SourceTag source={row.targetSource} onInspect={onInspectSource} compact />
+                </div>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">{row.founderAction}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Tablet & Desktop Table (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full min-w-[620px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-600">
@@ -70,7 +93,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         aria-labelledby="heading-compliance"
         className="bg-white border border-slate-200 rounded-xl overflow-hidden print-break-inside-avoid"
       >
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
             <h2 id="heading-compliance" className="text-base font-semibold text-slate-900">
@@ -81,7 +104,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         </div>
 
         {compliance.preambleWarning && (
-          <div className="px-6 py-3 bg-amber-50/70 border-b border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
+          <div className="px-4 sm:px-6 py-3 bg-amber-50/70 border-b border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
             <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1 flex flex-wrap items-center justify-between gap-2">
               <span>{compliance.preambleWarning}</span>
@@ -94,8 +117,8 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
           {/* Target Checklist */}
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900">
                 Target Requirements in {target.countryName}
               </h3>
@@ -126,8 +149,8 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
           </div>
 
           {/* Home Baseline Comparison */}
-          <div className="p-6 space-y-4 bg-slate-50/40">
-            <div className="flex items-center justify-between gap-2">
+          <div className="p-4 sm:p-6 space-y-4 bg-slate-50/40">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900">
                 Home Baseline ({home.countryName})
               </h3>
@@ -161,7 +184,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         aria-labelledby="heading-taxes"
         className="bg-white border border-slate-200 rounded-xl overflow-hidden print-break-inside-avoid"
       >
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <Scale className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
             <h2 id="heading-taxes" className="text-base font-semibold text-slate-900">
@@ -173,7 +196,72 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) */}
+        <div className="md:hidden divide-y divide-slate-200 text-sm">
+          <div className="p-4 space-y-2.5">
+            <h3 className="font-semibold text-slate-900">Standard Corporate Income Tax</h3>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 block">{home.countryName}</span>
+                <p className="font-mono tabular-nums font-semibold text-slate-900">
+                  {taxes.corporateTax.homeRaw}
+                </p>
+                <SourceTag source={taxes.corporateTax.homeSource} onInspect={onInspectSource} compact />
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-50/40 border border-emerald-200 space-y-1">
+                <span className="text-emerald-800 block">{target.countryName}</span>
+                <p className="font-mono tabular-nums font-semibold text-emerald-900">
+                  {taxes.corporateTax.targetRaw}
+                </p>
+                <SourceTag source={taxes.corporateTax.targetSource} onInspect={onInspectSource} compact />
+              </div>
+            </div>
+            <p className="text-xs text-slate-700">{taxes.corporateTax.deltaSummary}</p>
+          </div>
+
+          <div className="p-4 space-y-2.5">
+            <h3 className="font-semibold text-slate-900">Standard VAT / Sales Tax</h3>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 block">{home.countryName}</span>
+                <p className="font-mono tabular-nums font-semibold text-slate-900">
+                  {taxes.vat.homeRaw}
+                </p>
+                <SourceTag source={taxes.vat.homeSource} onInspect={onInspectSource} compact />
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-50/40 border border-emerald-200 space-y-1">
+                <span className="text-emerald-800 block">{target.countryName}</span>
+                <p className="font-mono tabular-nums font-semibold text-emerald-900">
+                  {taxes.vat.targetRaw}
+                </p>
+                <SourceTag source={taxes.vat.targetSource} onInspect={onInspectSource} compact />
+              </div>
+            </div>
+            <p className="text-xs text-slate-700">{taxes.vat.deltaSummary}</p>
+          </div>
+
+          <div className="p-4 space-y-2.5">
+            <h3 className="font-semibold text-slate-900">Investment Agency &amp; Incentives</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-slate-500 block">{home.countryName}</span>
+                <p className="font-medium text-slate-800">{taxes.investmentAgency.home.value}</p>
+                <p className="text-slate-600">{taxes.incentives.home.value.join(' · ') || 'See dossier'}</p>
+                <SourceTag source={taxes.investmentAgency.home.source} onInspect={onInspectSource} compact />
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-50/40 border border-emerald-200 space-y-1">
+                <span className="text-emerald-800 block">{target.countryName}</span>
+                <p className="font-medium text-emerald-900">{taxes.investmentAgency.target.value}</p>
+                <p className="text-slate-600">{taxes.incentives.target.value.join(' · ') || 'See dossier'}</p>
+                <SourceTag source={taxes.investmentAgency.target.source} onInspect={onInspectSource} compact />
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">{taxes.considerations.target.value}</p>
+          </div>
+        </div>
+
+        {/* Tablet & Desktop Table (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full min-w-[620px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-600">
@@ -246,9 +334,9 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         </div>
 
         {/* Entity Holding Structure Guidance (from §5 local subsidiary vs branch) */}
-        <div className="border-t border-slate-200 bg-slate-50/50 p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="border-t border-slate-200 bg-slate-50/50 p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
                 Option A · Local Subsidiary in {target.countryName}
               </h3>
@@ -283,7 +371,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         <section
           id="language"
           aria-labelledby="heading-language"
-          className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between gap-5 print-break-inside-avoid"
+          className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 flex flex-col justify-between gap-5 print-break-inside-avoid"
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
@@ -340,7 +428,7 @@ export function BriefSections({ brief, onInspectSource }: BriefSectionsProps) {
         <section
           id="blocs"
           aria-labelledby="heading-blocs"
-          className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between gap-5 print-break-inside-avoid"
+          className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 flex flex-col justify-between gap-5 print-break-inside-avoid"
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">

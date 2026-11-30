@@ -47,6 +47,7 @@ import { ExpansionStrategyMap } from './components/ExpansionStrategyMap';
 import { BrandMark } from './components/BrandMark';
 import { PWAInstallButton, useOnlineStatus } from './components/PWAControls';
 import { OfflineConnectivityGuard } from './components/OfflineConnectivityGuard';
+import { BTN_PRIMARY_DARK } from './components/uiButton';
 import { SyncOrigin } from './lib/syncAndConnectivity';
 
 interface RawDossierPayload {
@@ -619,7 +620,7 @@ export default function App() {
               onClick={() => setExportMenuOpen((open) => !open)}
               disabled={!brief}
               aria-expanded={exportMenuOpen}
-              className="h-9 px-3 sm:px-4 inline-flex items-center gap-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+              className={BTN_PRIMARY_DARK}
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Export Brief</span>
@@ -699,7 +700,7 @@ export default function App() {
                   setActiveWorkspaceTab(tabKey);
                   setMobileNavOpen(false);
                 }}
-                className={`px-3 py-2 rounded-lg text-left border cursor-pointer ${
+                className={`min-h-[40px] px-3 py-2 rounded-lg text-left border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                   activeWorkspaceTab === tabKey
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-slate-50 text-slate-700 border-slate-200'
@@ -716,7 +717,7 @@ export default function App() {
                 setDrawerOpen(true);
                 setMobileNavOpen(false);
               }}
-              className="col-span-2 sm:col-span-3 px-3 py-2 rounded-lg text-left border border-emerald-200 bg-emerald-50 text-emerald-900 cursor-pointer"
+              className="col-span-2 sm:col-span-3 min-h-[40px] px-3 py-2 rounded-lg text-left border border-emerald-200 bg-emerald-50 text-emerald-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
             >
               Inspect Source Markdown Dossiers ({dossiers.length})
             </button>
@@ -727,14 +728,17 @@ export default function App() {
         )}
       </header>
 
-      <main id="top" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main
+        id="top"
+        className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6"
+      >
         {/* Hero Title & Context */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <p className="text-xs font-medium text-slate-500">
               Africa Regulatory Launch Brief · Parsed Directly from Country Markdown Dossiers
             </p>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
+            <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
               {brief
                 ? `${brief.home.countryName} to ${brief.target.countryName} — ${brief.sector} Launch Brief`
                 : 'Cross-Border Regulatory & Tax Launch Brief'}
@@ -800,14 +804,14 @@ export default function App() {
           <div
             role="tablist"
             aria-label="Founder workspace sections"
-            className="no-print flex flex-wrap items-center gap-1 p-1.5 bg-white border border-slate-200 rounded-xl"
+            className="no-print flex items-center gap-1 p-1.5 bg-white border border-slate-200 rounded-xl overflow-x-auto md:flex-wrap"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeWorkspaceTab === 'brief'}
               onClick={() => setActiveWorkspaceTab('brief')}
-              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeWorkspaceTab === 'brief'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -821,7 +825,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'risk'}
               onClick={() => setActiveWorkspaceTab('risk')}
-              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeWorkspaceTab === 'risk'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -835,7 +839,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'map'}
               onClick={() => setActiveWorkspaceTab('map')}
-              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeWorkspaceTab === 'map'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -849,7 +853,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'markets'}
               onClick={() => setActiveWorkspaceTab('markets')}
-              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeWorkspaceTab === 'markets'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -863,7 +867,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'documents'}
               onClick={() => setActiveWorkspaceTab('documents')}
-              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeWorkspaceTab === 'documents'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -877,7 +881,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'checklist'}
               onClick={() => setActiveWorkspaceTab('checklist')}
-              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeWorkspaceTab === 'checklist'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -891,7 +895,7 @@ export default function App() {
               role="tab"
               aria-selected={activeWorkspaceTab === 'security'}
               onClick={() => setActiveWorkspaceTab('security')}
-              className={`px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 activeWorkspaceTab === 'security'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -1026,7 +1030,7 @@ export default function App() {
             <section
               id="methodology"
               aria-labelledby="heading-methodology"
-              className="no-print bg-white border border-slate-200 rounded-xl p-6 space-y-3"
+              className="no-print bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-3"
             >
               <h2 id="heading-methodology" className="text-sm font-semibold text-slate-900">
                 How This Navigator Reads Dossiers (Zero Hardcoding)
@@ -1039,7 +1043,7 @@ export default function App() {
         ) : null}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-5 mt-12">
+      <footer className="border-t border-slate-200 bg-white pt-5 pb-20 sm:pb-6 mt-10 sm:mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
           <p>
             Planning reference only — dossiers, playbooks, and launch briefs are not legal, tax, or financial advice. Verify each item with the named authority before commitment.
@@ -1094,17 +1098,25 @@ export default function App() {
         onClose={() => setChatOpen(false)}
       />
 
-      {/* Floating Ask AI Advisor Chatbot Button */}
+      {/* Floating Ask AI Advisor Chatbot Button (anchored directly beneath the modal) */}
       <button
         type="button"
-        onClick={() => setChatOpen(true)}
-        aria-label="Ask AI Advisor"
+        onClick={() => setChatOpen((open) => !open)}
+        aria-label={chatOpen ? 'Close AI Advisor' : 'Ask AI Advisor'}
         aria-haspopup="dialog"
         aria-expanded={chatOpen}
-        className="no-print fixed bottom-5 right-5 z-40 h-11 px-4 inline-flex items-center gap-2 text-xs font-semibold text-white bg-slate-900 hover:bg-emerald-900 rounded-xl shadow-lg border border-slate-700/80 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+        className={`no-print fixed bottom-4 right-4 sm:bottom-5 sm:right-6 z-50 h-11 px-4 inline-flex items-center gap-2 text-xs font-semibold text-white rounded-xl shadow-lg border transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
+          chatOpen
+            ? 'bg-emerald-900 hover:bg-slate-900 border-emerald-700'
+            : 'bg-slate-900 hover:bg-emerald-900 border-slate-700/80'
+        }`}
       >
-        <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>Ask AI Advisor</span>
+        {chatOpen ? (
+          <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+        ) : (
+          <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+        )}
+        <span>{chatOpen ? 'Close Advisor' : 'Ask AI Advisor'}</span>
       </button>
     </div>
   );

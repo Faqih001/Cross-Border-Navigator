@@ -18,6 +18,12 @@ import {
 } from '../lib/stakeholderMatrix';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
+import {
+  BTN_FILTER,
+  BTN_PRIMARY_DARK,
+  BTN_PRIMARY_EMERALD,
+  BTN_SECONDARY,
+} from './uiButton';
 
 interface StakeholderMatrixProps {
   brief: LaunchBrief;
@@ -160,11 +166,11 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="h-9 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className={`${BTN_SECONDARY} w-full sm:w-auto`}
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Reset Dossier Contacts</span>
@@ -172,7 +178,7 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className="h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className={`${BTN_PRIMARY_DARK} w-full sm:w-auto`}
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{showAddForm ? 'Close Form' : 'Add Contact'}</span>
@@ -309,17 +315,17 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
             />
           </label>
 
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="h-9 px-3.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+              className={`${BTN_SECONDARY} w-full sm:w-auto`}
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="h-9 px-4 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg cursor-pointer"
+              className={`${BTN_PRIMARY_EMERALD} w-full sm:w-auto`}
             >
               Save Stakeholder
             </button>
@@ -329,7 +335,7 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
 
       {/* Filter & Search Toolbar */}
       <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5 sm:pb-0">
           {(['All', ...STATUS_KEYS] as const).map((st) => {
             const count = st === 'All' ? contacts.length : counts[st];
             const active = statusFilter === st;
@@ -338,7 +344,7 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`${BTN_FILTER} ${
                   active
                     ? 'bg-white text-slate-900 border-slate-300 shadow-xs'
                     : 'bg-transparent text-slate-600 border-transparent hover:text-slate-900'
@@ -397,14 +403,14 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
                   <p className="text-xs text-slate-600">{item.roleMandate}</p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 w-full lg:w-auto">
                   <select
                     aria-label={`Engagement status for ${item.agencyName}`}
                     value={item.status}
                     onChange={(e) =>
                       handleUpdateField(item.id, { status: e.target.value as StakeholderStatus })
                     }
-                    className="h-9 px-3 bg-white border border-slate-300 rounded-md text-xs font-medium text-slate-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                    className="flex-1 sm:flex-initial h-10 sm:h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-700"
                   >
                     {STATUS_KEYS.map((key) => (
                       <option key={key} value={key}>
@@ -419,7 +425,7 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
                       onClick={() => handleDeleteCustom(item.id)}
                       aria-label={`Remove ${item.agencyName}`}
                       title={`Remove ${item.agencyName}`}
-                      className="h-9 w-9 inline-flex items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 cursor-pointer"
+                      className="h-10 w-10 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>

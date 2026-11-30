@@ -22,6 +22,7 @@ import {
 } from '../lib/riskAndTimeline';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
+import { BTN_FILTER } from './uiButton';
 
 interface RiskAssessmentViewProps {
   brief: LaunchBrief;
@@ -213,7 +214,7 @@ export function RiskAssessmentView({ brief, onInspectSource }: RiskAssessmentVie
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5 sm:pb-0">
             {(['All', 'Regulatory', 'Tax', 'Operational'] as const).map((cat) => {
               const count =
                 cat === 'All'
@@ -224,7 +225,7 @@ export function RiskAssessmentView({ brief, onInspectSource }: RiskAssessmentVie
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`${BTN_FILTER} ${
                     categoryFilter === cat
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white hover:text-slate-900'
@@ -414,11 +415,11 @@ export function RiskAssessmentView({ brief, onInspectSource }: RiskAssessmentVie
             </p>
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start lg:self-auto">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start lg:self-auto max-w-full overflow-x-auto">
             <button
               type="button"
               onClick={() => setBottleneckOnly(false)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[30px] px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 !bottleneckOnly
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -429,7 +430,7 @@ export function RiskAssessmentView({ brief, onInspectSource }: RiskAssessmentVie
             <button
               type="button"
               onClick={() => setBottleneckOnly(true)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[30px] px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 bottleneckOnly
                   ? 'bg-white text-red-800 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -609,14 +610,53 @@ export function RiskAssessmentView({ brief, onInspectSource }: RiskAssessmentVie
         aria-labelledby="heading-risk-register"
         className="bg-white border border-slate-200 rounded-xl overflow-hidden"
       >
-        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h3 id="heading-risk-register" className="text-sm font-semibold text-slate-900">
             Route Risk Register &amp; Source Citations ({visibleItems.length})
           </h3>
           <span className="text-xs text-slate-500">Click any source tag to inspect raw markdown</span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) */}
+        <div className="md:hidden divide-y divide-slate-200 text-xs">
+          {visibleItems.map((item) => (
+            <div key={item.id} className="p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-medium text-slate-900">
+                  <CategoryIcon category={item.category} />
+                  <span>{item.category}</span>
+                </span>
+                {item.quadrant === 'high-impact-high-prob' ? (
+                  <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                    <AlertOctagon className="w-3.5 h-3.5" aria-hidden="true" />
+                    High × High
+                  </span>
+                ) : item.impact === 'high' || item.probability === 'high' ? (
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-800">
+                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                    {item.impact === 'high' ? 'High × Low' : 'Low × High'}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    Low × Low
+                  </span>
+                )}
+              </div>
+              <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+              <p className="text-slate-600 leading-relaxed">{item.summary}</p>
+              <p className="text-slate-700 bg-slate-50 border border-slate-200 rounded-md p-2.5 leading-relaxed">
+                <strong className="font-semibold text-slate-900">Mitigation:</strong> {item.mitigation}
+              </p>
+              <div>
+                <SourceTag source={item.source} onInspect={onInspectSource} compact />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Tablet & Desktop Table (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs min-w-[720px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-600">

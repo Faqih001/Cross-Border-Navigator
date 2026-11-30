@@ -23,6 +23,7 @@ import {
 } from '../lib/strategyMap';
 import { CountryDossier, LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
+import { BTN_COMPACT_EMERALD, BTN_COMPACT_OUTLINE, BTN_FILTER } from './uiButton';
 
 interface ExpansionStrategyMapProps {
   brief: LaunchBrief;
@@ -465,12 +466,12 @@ export function ExpansionStrategyMap({
           <div
             role="group"
             aria-label="Map overlay mode"
-            className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start xl:self-auto"
+            className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start xl:self-auto max-w-full overflow-x-auto"
           >
             <button
               type="button"
               onClick={() => setMapMode('blocs')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[30px] px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 mapMode === 'blocs'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -481,7 +482,7 @@ export function ExpansionStrategyMap({
             <button
               type="button"
               onClick={() => setMapMode('ease')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[30px] px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                 mapMode === 'ease'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -493,15 +494,15 @@ export function ExpansionStrategyMap({
         </div>
 
         {/* Regional Bloc Filter Strip */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200">
-          <span className="text-xs font-medium text-slate-500 mr-1">Highlight bloc:</span>
+        <div className="flex items-center gap-1.5 pt-2 border-t border-slate-200 overflow-x-auto sm:flex-wrap pb-0.5 sm:pb-0">
+          <span className="text-xs font-medium text-slate-500 mr-1 whitespace-nowrap shrink-0">Highlight bloc:</span>
           <button
             type="button"
             onClick={() => {
               setMapMode('blocs');
               setActiveBlocFilter('corridor');
             }}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`${BTN_FILTER} ${
               mapMode === 'blocs' && activeBlocFilter === 'corridor'
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white hover:text-slate-900'
@@ -518,7 +519,7 @@ export function ExpansionStrategyMap({
                 setMapMode('blocs');
                 setActiveBlocFilter(bloc);
               }}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`${BTN_FILTER} ${
                 mapMode === 'blocs' && activeBlocFilter === bloc
                   ? 'bg-emerald-800 text-white border-emerald-800'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white hover:text-slate-900'
@@ -570,7 +571,7 @@ export function ExpansionStrategyMap({
                 onClick={() => handleZoomStep(1.35)}
                 aria-label="Zoom in map"
                 title="Zoom in"
-                className="p-1.5 text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md cursor-pointer"
+                className="w-9 h-9 sm:w-8 sm:h-8 inline-flex items-center justify-center text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -579,7 +580,7 @@ export function ExpansionStrategyMap({
                 onClick={() => handleZoomStep(0.75)}
                 aria-label="Zoom out map"
                 title="Zoom out"
-                className="p-1.5 text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md cursor-pointer"
+                className="w-9 h-9 sm:w-8 sm:h-8 inline-flex items-center justify-center text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               >
                 <Minus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -588,18 +589,18 @@ export function ExpansionStrategyMap({
                 onClick={handleZoomReset}
                 aria-label="Reset map zoom"
                 title="Reset map view"
-                className="p-1.5 text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md cursor-pointer"
+                className="w-9 h-9 sm:w-8 sm:h-8 inline-flex items-center justify-center text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="relative bg-slate-50">
+          <div className="relative bg-slate-50 overflow-hidden">
             {geoError ? (
               <div className="p-8 text-center text-xs text-red-700">{geoError}</div>
             ) : !africaGeo ? (
-              <div className="h-[440px] sm:h-[540px] flex items-center justify-center text-xs text-slate-500">
+              <div className="h-[380px] sm:h-[520px] flex items-center justify-center text-xs text-slate-500">
                 Loading African continent boundaries...
               </div>
             ) : (
@@ -616,9 +617,9 @@ export function ExpansionStrategyMap({
             {/* Hover Tooltip */}
             {hoveredNode && (
               <div
-                className="pointer-events-none absolute z-20 w-60 bg-slate-900 text-white rounded-lg px-3 py-2.5 shadow-lg text-xs space-y-1"
+                className="pointer-events-none absolute z-20 w-60 max-w-[calc(100%-1.5rem)] bg-slate-900 text-white rounded-lg px-3 py-2.5 shadow-lg text-xs space-y-1"
                 style={{
-                  left: Math.min(Math.max(12, hoveredNode.x + 14), 340),
+                  left: Math.min(Math.max(12, hoveredNode.x + 14), 240),
                   top: Math.max(12, hoveredNode.y - 12),
                 }}
               >
@@ -665,11 +666,11 @@ export function ExpansionStrategyMap({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => onInspectSource(inspectedNode.dossier.overview.capital.source)}
-                  className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md whitespace-nowrap cursor-pointer"
+                  className={BTN_COMPACT_OUTLINE}
                 >
                   Inspect .md
                 </button>
@@ -677,7 +678,7 @@ export function ExpansionStrategyMap({
                   <button
                     type="button"
                     onClick={() => onSelectHome(inspectedNode.dossier.id)}
-                    className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-md whitespace-nowrap cursor-pointer"
+                    className={BTN_COMPACT_OUTLINE}
                   >
                     Set as Home
                   </button>
@@ -686,7 +687,7 @@ export function ExpansionStrategyMap({
                   <button
                     type="button"
                     onClick={() => onSelectTarget(inspectedNode.dossier.id)}
-                    className="px-2.5 py-1.5 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-md whitespace-nowrap cursor-pointer"
+                    className={BTN_COMPACT_EMERALD}
                   >
                     Set as Target
                   </button>
