@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { buildRequiredDocuments } from './founderPlaybook';
+import { sha256Hex } from './integrity';
 import { buildRegulatoryTimeline, buildRiskAssessment, RiskQuadrant } from './riskAndTimeline';
 import { buildCorridorStrategy } from './strategyMap';
 import { CountryDossier, LaunchBrief } from './types';
@@ -565,6 +566,35 @@ export function generateLaunchBriefPdf(
     }),
   });
 
+  const digestPayload = JSON.stringify({
+    route: `${brief.home.id}->${brief.target.id}`,
+    sector: brief.sector,
+    regulators: brief.regulators.map((r) => [r.role, r.homeName, r.targetName]),
+    taxes: [brief.taxes.corporateTax.targetRaw, brief.taxes.vat.targetRaw],
+    flags: brief.verifyFlags.map((f) => [f.id, Boolean(options.verifiedFlags?.[f.id]?.verified)]),
+    aiSummary: options.aiSummary ?? null,
+  });
+  const briefSha256 = sha256Hex(digestPayload);
+  const verifiedFlagCount = brief.verifyFlags.filter((f) => options.verifiedFlags?.[f.id]?.verified).length;
+  const lastTableY = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable?.finalY ?? y;
+  if (lastTableY < pageHeight - 28) {
+    doc.setFillColor(...SLATE_50);
+    doc.setDrawColor(...SLATE_200);
+    doc.roundedRect(margin, lastTableY + 6, contentWidth, 13, 1.2, 1.2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    doc.setTextColor(...SLATE_900);
+    doc.text(
+      `Artifact Integrity Stamp | Verify-First Sign-Offs: ${verifiedFlagCount}/${brief.verifyFlags.length}`,
+      margin + 3,
+      lastTableY + 11,
+    );
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(6.8);
+    doc.setTextColor(...SLATE_700);
+    doc.text(`SHA-256: ${briefSha256}`, margin + 3, lastTableY + 16);
+  }
+
   // Apply consistent footer + page numbers across all pages
   const pageCount = doc.getNumberOfPages();
   for (let p = 1; p <= pageCount; p += 1) {
@@ -573,11 +603,11 @@ export function generateLaunchBriefPdf(
     doc.setLineWidth(0.2);
     doc.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.2);
+    doc.setFontSize(7);
     doc.setTextColor(...SLATE_500);
     doc.text(
       asciiSafe(
-        `Planning reference only - verify all figures with named authorities. Grounded in ${brief.home.fileName} & ${brief.target.fileName}.`,
+        `Planning reference only - verify with named authorities | SHA-256: ${briefSha256.slice(0, 16)}...`,
       ),
       margin,
       pageHeight - 7.5,

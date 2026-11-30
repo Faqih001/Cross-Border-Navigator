@@ -84,8 +84,9 @@ ComplianceArtifact
 | Dossier & Compliance Ingestion | Markdown parser + schema validator | Reads `africa-regulatory/*.md` directly |
 | Traceability / Ledger | Postgres + immutable audit table | Tracks lot origin, SPS permits & VAT |
 | Data Protection & Consent | Encrypted PII store + role-gated exports | Aligns with ZICTA / PDPC readiness |
-| Document Artifacts | Markdown / One-Page PDF generator | Links every figure to source dossier line |
-| CI / Security Scanning | `npm audit`, secret scanning, unit tests | Verifies parser & brief invariants |
+| Document Artifacts | Markdown / One-Page PDF generator + SHA-256 | Links every figure to source dossier line & stamps content digest |
+| Offline & Scheduling | IndexedDB + Service Worker + RFC 5545 `.ics` | Caches dossiers/briefs offline and exports filing deadlines |
+| CI / Security Scanning | `npm audit`, secret scanning, `node:test` (`tsx --test`) | Verifies all 54 dossiers, auditors, exports & security bounds |
 
 ---
 
@@ -107,10 +108,10 @@ ComplianceArtifact
 
 ## 8. Security & data-protection checklist
 
-- [ ] Keep API keys and secrets out of version control (`.env` excluded via `.gitignore`).
-- [ ] Encrypt farmer PII, national IDs, and land-lease documents at rest and in transit.
+- [x] Keep API keys and secrets out of version control (`.env` excluded via `.gitignore`; AI routed server-side with rate limiting).
+- [x] Validate all uploaded `.md` dossiers against path traversal and per-file size/count caps, and stamp exported briefs with **SHA-256** digests.
+- [ ] Encrypt farmer PII, national IDs, and land-lease documents at rest and in transit before collecting live grower data.
 - [ ] Maintain an access audit log on who exports grower/shipment records (`ZICTA` / `PDPC` accountability).
-- [ ] Validate all uploaded `.md` dossiers and prevent path traversal on server file operations.
 
 ## 9. Tax & finance checklist
 

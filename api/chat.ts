@@ -1,5 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import {
+  checkSlidingWindowRateLimit,
+  getClientIpFromHeaders,
+  sanitizeBriefContext,
+  sanitizeChatMessages,
+} from '../src/lib/apiSecurity';
 
 type ChatRoleKey = 'general' | 'fast' | 'interactive' | 'deep';
 type ReqWithBody = IncomingMessage & { body?: unknown };
@@ -92,6 +98,19 @@ export default async function handler(req: ReqWithBody, res: ServerResponse) {
   }
 
   try {
+    const clientIp = getClientIpFromHeaders(req.headers, req.socket?.remoteAddress);
+    const rate = checkSlidingWindowRateLimit(`chat:${clientIp}`, {
+      maxRequests: 30,
+      windowMs: 60_000,
+    });
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+      sendJson(res, 429, {
+        error: `Rate limit exceeded. Please wait ${rate.retryAfterSeconds}s before sending another message.`,
+      });
+      return;
+    }
+
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
       sendJson(res, 503, {
@@ -105,18 +124,20 @@ export default async function handler(req: ReqWithBody, res: ServerResponse) {
     const messages = body.messages as Array<{ role: 'user' | 'model'; text: string }> | undefined;
     const briefContext = body.briefContext;
 
-    if (!Array.isArray(messages) || messages.length === 0) {
-      sendJson(res, 400, { error: 'At least one chat message is required.' });
+    const cleanMessages = Array.isArray(messages) ? sanitizeChatMessages(messages) : [];
+    if (cleanMessages.length === 0) {
+      sendJson(res, 400, { error: 'At least one non-empty chat message is required.' });
       return;
     }
 
     const roleCfg = CHAT_ROLE_CONFIG[role] || CHAT_ROLE_CONFIG.general;
     const ai = new GoogleGenAI({ apiKey });
-    const contents = messages.map((m) => ({
-      role: m.role === 'model' ? 'model' : 'user',
-      parts: [{ text: String(m.text || '') }],
+    const contents = cleanMessages.map((m) => ({
+      role: m.role,
+      parts: [{ text: m.text }],
     }));
-    const groundedInstruction = `${roleCfg.instruction}\n\nActive Cross-Border Launch Context (JSON):\n${JSON.stringify(briefContext ?? {}, null, 2)}`;
+    const safeContextJson = sanitizeBriefContext(briefContext);
+    const groundedInstruction = `${roleCfg.instruction}\n\nActive Cross-Border Launch Context (JSON):\n${safeContextJson}`;
 
     let usedModel = roleCfg.model;
     let response;

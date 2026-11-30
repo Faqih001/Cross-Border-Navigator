@@ -1,3 +1,4 @@
+import { sha256Hex } from './integrity';
 import {
   CountryDossier,
   LaunchBrief,
@@ -630,5 +631,21 @@ export function exportBriefToMarkdown(
     }),
   );
 
-  return lines.join('\n');
+  const bodyContent = lines.join('\n');
+  const contentSha256 = sha256Hex(bodyContent);
+  const verifiedCount = brief.verifyFlags.filter((f) => verifiedFlags?.[f.id]?.verified).length;
+  const generatedUtc = new Date().toISOString();
+
+  return [
+    bodyContent,
+    ``,
+    `---`,
+    `## 7. Artifact Integrity & Audit Stamp`,
+    `- **Generated UTC**: \`${generatedUtc}\``,
+    `- **Source Dossiers**: \`${home.fileName}\` → \`${target.fileName}\` (${sector})`,
+    `- **Verify-First Counsel Sign-Offs**: ${verifiedCount}/${brief.verifyFlags.length} verified`,
+    `- **Brief Content SHA-256**: \`${contentSha256}\``,
+    ``,
+    `> Tamper-evidence fingerprint covers Sections 1–6 above. Recompute SHA-256 over the markdown body prior to \`---\` to verify integrity.`,
+  ].join('\n');
 }

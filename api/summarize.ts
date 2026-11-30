@@ -1,5 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import {
+  checkSlidingWindowRateLimit,
+  getClientIpFromHeaders,
+  sanitizeBriefContext,
+} from '../src/lib/apiSecurity';
 
 type ReqWithBody = IncomingMessage & { body?: unknown };
 
@@ -42,6 +47,19 @@ export default async function handler(req: ReqWithBody, res: ServerResponse) {
   }
 
   try {
+    const clientIp = getClientIpFromHeaders(req.headers, req.socket?.remoteAddress);
+    const rate = checkSlidingWindowRateLimit(`summarize:${clientIp}`, {
+      maxRequests: 20,
+      windowMs: 60_000,
+    });
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+      sendJson(res, 429, {
+        error: `Rate limit exceeded. Please wait ${rate.retryAfterSeconds}s before requesting another summary.`,
+      });
+      return;
+    }
+
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
       sendJson(res, 503, {
@@ -58,7 +76,8 @@ export default async function handler(req: ReqWithBody, res: ServerResponse) {
     }
 
     const ai = new GoogleGenAI({ apiKey });
-    const contents = `Summarize this cross-border startup launch brief in plain, actionable language for a non-lawyer founder.\n\nGrounded dossier facts (JSON):\n${JSON.stringify(briefContext, null, 2)}`;
+    const safeContextJson = sanitizeBriefContext(briefContext);
+    const contents = `Summarize this cross-border startup launch brief in plain, actionable language for a non-lawyer founder.\n\nGrounded dossier facts (JSON):\n${safeContextJson}`;
     const systemInstruction =
       'You are a concise regulatory advisor writing for a startup founder who is not a lawyer. ' +
       'Write 3 short paragraphs (max 190 words total): (1) Immediate regulatory & compliance path, ' +

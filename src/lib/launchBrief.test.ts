@@ -26,10 +26,17 @@ import { generateLaunchBriefPdf } from './pdfExporter';
 import {
   buildDefaultStakeholders,
   createCustomStakeholder,
+  exportStakeholdersToCsv,
   mergeStakeholdersWithDefaults,
 } from './stakeholderMatrix';
 import { buildComplianceCalendar, generateComplianceIcs } from './complianceCalendar';
 import { describeSyncStatus, getConnectivityGuardState } from './syncAndConnectivity';
+import { escapeCsvCell, sha256Hex } from './integrity';
+import {
+  checkSlidingWindowRateLimit,
+  sanitizeBriefContext,
+  sanitizeChatMessages,
+} from './apiSecurity';
 
 const dossierDir = path.resolve(process.cwd(), 'africa-regulatory');
 const tanzaniaRaw = fs.readFileSync(path.join(dossierDir, 'tanzania.md'), 'utf-8');
@@ -413,5 +420,51 @@ test('formats IndexedDB sync status states and offline connectivity guard unavai
   assert.equal(onlineGuard.isOffline, false);
   assert.equal(onlineGuard.unavailableFeatures.length, 0);
 });
+
+test('computes deterministic SHA-256 integrity stamps, neutralizes CSV formulas, and enforces API security bounds', () => {
+  // Standard NIST SHA-256 vector for "abc"
+  assert.equal(
+    sha256Hex('abc'),
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+  );
+
+  const tz = parseDossierMarkdown(tanzaniaRaw, 'tanzania.md');
+  const zm = parseDossierMarkdown(zambiaRaw, 'zambia.md');
+  const brief = buildLaunchBrief(tz, zm, 'Agritech');
+  const md = exportBriefToMarkdown(brief, 'Summary');
+  assert.match(md, /## 7\. Artifact Integrity & Audit Stamp/);
+  assert.match(md, /\*\*Brief Content SHA-256\*\*: `[0-9a-f]{64}`/);
+
+  // CSV formula-injection neutralization
+  assert.equal(escapeCsvCell('=HYPERLINK("http://evil")'), `"'=HYPERLINK(""http://evil"")"`);
+  assert.equal(escapeCsvCell('+260971000000'), `"' +260971000000"`.replace("' +", "'+"));
+
+  const contacts = buildDefaultStakeholders(brief);
+  contacts[0].notes = '=1+1';
+  const csv = exportStakeholdersToCsv(brief, contacts);
+  assert.match(csv, /^Corridor,Sector,Jurisdiction,/);
+  assert.match(csv, /"'=1\+1"/);
+
+  // API sanitization and rate limiting
+  const cleanedMsgs = sanitizeChatMessages([
+    { role: 'user', text: 'Hello\u0000\u0007 world' },
+    { role: 'model', text: '   ' },
+  ]);
+  assert.equal(cleanedMsgs.length, 1);
+  assert.equal(cleanedMsgs[0].text, 'Hello world');
+
+  const safeCtx = sanitizeBriefContext({ note: 'line1\u0001line2' });
+  assert.doesNotMatch(safeCtx, /\u0001/);
+
+  const testKey = `test-unit-rl-${Date.now()}`;
+  const r1 = checkSlidingWindowRateLimit(testKey, { maxRequests: 2, windowMs: 60_000, nowMs: 1000 });
+  const r2 = checkSlidingWindowRateLimit(testKey, { maxRequests: 2, windowMs: 60_000, nowMs: 2000 });
+  const r3 = checkSlidingWindowRateLimit(testKey, { maxRequests: 2, windowMs: 60_000, nowMs: 3000 });
+  assert.equal(r1.allowed, true);
+  assert.equal(r2.allowed, true);
+  assert.equal(r3.allowed, false);
+  assert.ok(r3.retryAfterSeconds >= 1);
+});
+
 
 

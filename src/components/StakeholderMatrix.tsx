@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   Building2,
+  Download,
   Plus,
   RotateCcw,
   Search,
@@ -10,6 +11,7 @@ import {
 import {
   buildDefaultStakeholders,
   createCustomStakeholder,
+  exportStakeholdersToCsv,
   getStakeholderStorageKey,
   mergeStakeholdersWithDefaults,
   STAKEHOLDER_STATUS_LABELS,
@@ -121,6 +123,19 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
     persistContacts(defaultContacts);
   };
 
+  const handleExportCsv = () => {
+    const csv = exportStakeholdersToCsv(brief, visibleContacts);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `stakeholders-${brief.home.id}-to-${brief.target.id}-${brief.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const counts = useMemo(() => {
     const map: Record<StakeholderStatus, number> = {
       'not-contacted': 0,
@@ -169,16 +184,25 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
           <button
             type="button"
+            onClick={handleExportCsv}
+            disabled={visibleContacts.length === 0}
+            className={`${BTN_SECONDARY} w-full sm:w-auto`}
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Export (.csv)</span>
+          </button>
+          <button
+            type="button"
             onClick={handleResetDefaults}
             className={`${BTN_SECONDARY} w-full sm:w-auto`}
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Reset Dossier Contacts</span>
+            <span>Reset Defaults</span>
           </button>
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className={`${BTN_PRIMARY_DARK} w-full sm:w-auto`}
+            className={`${BTN_PRIMARY_DARK} col-span-2 sm:col-span-1 w-full sm:w-auto`}
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{showAddForm ? 'Close Form' : 'Add Contact'}</span>

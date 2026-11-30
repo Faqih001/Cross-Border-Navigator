@@ -1,3 +1,4 @@
+import { escapeCsvCell } from './integrity';
 import { cleanAuthorityName } from './launchBrief';
 import { LaunchBrief, SourceRef } from './types';
 
@@ -192,3 +193,40 @@ export function createCustomStakeholder(input: {
     updatedAt: new Date().toISOString(),
   };
 }
+
+export function exportStakeholdersToCsv(
+  brief: LaunchBrief,
+  contacts: StakeholderContact[],
+): string {
+  const header = [
+    'Corridor',
+    'Sector',
+    'Jurisdiction',
+    'Agency / Regulator',
+    'Role / Mandate',
+    'Engagement Status',
+    'Contact Person / Desk',
+    'Email / Phone / Portal',
+    'Engagement Notes',
+    'Source Citation',
+    'Last Updated',
+  ];
+  const corridorLabel = `${brief.home.countryName} -> ${brief.target.countryName}`;
+  const rows = contacts.map((c) => [
+    corridorLabel,
+    brief.sector,
+    c.jurisdiction,
+    c.agencyName,
+    c.roleMandate,
+    STAKEHOLDER_STATUS_LABELS[c.status],
+    c.contactName,
+    c.contactDetails,
+    c.notes,
+    c.source ? `${c.source.file} ${c.source.section} L${c.source.line}` : 'Custom entry',
+    c.updatedAt,
+  ]);
+  return [header, ...rows]
+    .map((row) => row.map((cell) => escapeCsvCell(cell)).join(','))
+    .join('\r\n');
+}
+

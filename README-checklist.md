@@ -1,14 +1,14 @@
 # Cross-Border Launch Navigator — Agritech · Tanzania → Zambia — Launch Checklist & Guidelines
 
-> Prepared for the **IBM Dev Day Challenge (Group 4)** whitehacking and launch-planning session. Pulls sector & regulatory parameters directly from the **[Africa Regulatory Dossiers](./africa-regulatory/README.md)** — demonstrated on **[Tanzania (`tanzania.md`)](./africa-regulatory/tanzania.md) → [Zambia (`zambia.md`)](./africa-regulatory/zambia.md)** and applicable across all 54 African country dossiers and 6 startup sectors (`Agritech`, `Fintech`, `Healthtech`, `Edtech`, `Retail & ecommerce`, `Energy & manufacturing`). Treat every figure as a planning baseline — verify with the named authority before acting. Technology suggestions are recommendations, not mandates.
+> Prepared for the **IBM Dev Day Challenge (Group 4)** whitehacking and launch-planning session. Pulls sector & regulatory parameters directly from the **[Africa Regulatory Dossiers](./africa-regulatory/README.md)** — demonstrated on **[Tanzania (`tanzania.md`)](./africa-regulatory/tanzania.md) → [Zambia (`zambia.md`)](./africa-regulatory/zambia.md)** and applicable across all **54 African country dossiers** and **6 startup sectors** (`Agritech`, `Fintech`, `Healthtech`, `Edtech`, `Retail & ecommerce`, `Energy & manufacturing`). Treat every figure as a planning baseline — verify with the named authority before acting. Technology suggestions are recommendations, not mandates.
 
 ## 1. What Cross-Border Launch Navigator Is (working frame)
 
-**Cross-Border Launch Navigator** is a regulatory, tax, and operational market-entry workspace for startup founders already operating in one African country who plan to expand into a second one. Instead of manually reading two 50-line country dossiers side by side, the tool parses `africa-regulatory/*.md` directly and generates a structured **Launch Brief**, **Regulatory Timeline**, **2×2 Risk Assessment Matrix**, **Required Documents Pack**, **Launch Checklist**, and **Verify-First Audit**.
+**Cross-Border Launch Navigator** is an offline-capable regulatory, tax, and operational market-entry workspace for startup founders already operating in one African country who plan to expand into a second one. Instead of manually reading 54 country dossiers side by side, the tool parses `africa-regulatory/*.md` directly and generates a structured **Launch Brief**, **Regulatory Timeline**, **Compliance Calendar (`.ics`)**, **2×2 Risk Assessment Matrix & Compliance Gap Heatmap**, **Interactive Africa Strategy Map**, **54-Market Screener & Tax/WHT Simulator**, **Required Documents Pack**, **Stakeholder Matrix**, **Launch Checklist**, **Security Audit**, and **Verify-First Audit**.
 
 **Group 4 Demonstration Corridor (`Agritech · Tanzania → Zambia`)**: an Agritech venture operating in Tanzania (**EAC & SADC**) expanding cross-border produce operations into Zambia (**SADC & COMESA**) must align phytosanitary & plant-health permits, agricultural land/lease diligence, **Zambia Development Agency (ZDA)** registration, and **Bank of Zambia** FX/repatriation compliance under shared **SADC** protocols while exiting **EAC** customs rules at the Tunduma–Nakonde border.
 
-**Reference compliance pipeline**: grower/lot intake → phytosanitary inspection & SADC Certificate of Origin → customs manifest & VAT/CIT transformation (`16%` ZM VAT vs. `18%` TZ VAT) → signed compliance artifact → tamper-evident audit log.
+**Reference compliance pipeline**: grower/lot intake → phytosanitary inspection & SADC Certificate of Origin → customs manifest & VAT/CIT transformation (`16%` ZM VAT vs. `18%` TZ VAT) → SHA-256 stamped compliance artifact → tamper-evident audit log.
 
 ---
 
@@ -76,27 +76,31 @@ RegulatorySubmission
 ## 4. Data flow & architecture (as built in this repository)
 
 ```
-[africa-regulatory/*.md (54 country dossiers) + user .md uploads]
-    → Express API (`server.ts`: GET /api/dossiers, POST /api/dossiers/upload)
-    → Pure Markdown Parser (`src/lib/dossierParser.ts`) with line-level provenance
-    → Cross-Border Engine (`src/lib/launchBrief.ts` + `founderPlaybook.ts` + `riskAndTimeline.ts`)
+[africa-regulatory/*.md (54 country dossiers) + user .md uploads + static raw bundle]
+    → Express (`server.ts`) & Vercel Serverless API (`api/dossiers.ts`, `api/playbooks.ts`, `api/health.ts`)
+    → Workbox Service Worker + IndexedDB (`src/lib/offlineCache.ts` + Sync Status + Offline Guard)
+    → Pure Markdown Parser (`src/lib/dossierParser.ts`) with file/section/line provenance
+    → Cross-Border Engine (`launchBrief.ts` + `riskAndTimeline.ts` + `strategyMap.ts` + `founderPlaybook.ts`)
         ├─ Side-by-side Regulators, Tax Deltas, Language Shift & Shared Blocs
-        ├─ Verify-First Contradiction Auditor (critical / verify / note flags)
-        ├─ Regulatory Timeline Visualizer (Gantt lead-time estimator)
-        ├─ 2×2 Impact vs. Probability Risk Matrix (Regulatory / Tax / Operational)
-        └─ 54-Market Screener & Tax/WHT Repatriation Simulator
-    → Optional Server-Side Gemini Grounded Advisor (`POST /api/summarize`, `POST /api/chat`)
-    → One-Page Print/PDF & Cited Markdown Export + Counsel Sign-off Tracking
+        ├─ Verify-First Contradiction Auditor (critical / verify / note flags + sign-off)
+        ├─ Regulatory Timeline Visualizer (Gantt lead-time estimator) & Compliance Calendar (.ics)
+        ├─ 2×2 Impact vs. Probability Risk Matrix & 3×3 Compliance Gap Heatmap
+        ├─ D3 Africa Strategy Map & 54-Market Screener + Tax/WHT Repatriation Simulator
+        └─ Documents Pack + Stakeholder Matrix (.csv export with formula neutralization)
+    → Server-Side Grounded Gemini Advisor (`POST /api/summarize`, `POST /api/chat` with rate limits)
+    → SHA-256 Stamped 4-Page PDF (`pdfExporter.ts`) & Cited Markdown Export (`integrity.ts`)
 ```
 
 **Repository implementation layers**:
-- `africa-regulatory/*.md` — 54 country regulatory markdown dossiers (single source of truth)
-- `server.ts` — Express API serving dossiers, sanitized uploads, playbooks, and grounded Gemini endpoints
+- `africa-regulatory/*.md` — 54 country regulatory markdown dossiers + `_template.md` + `README.md`
+- `api/*.ts` & `server.ts` — Express server and Vercel serverless functions (`dossiers`, `playbooks`, `summarize`, `chat`, `health`)
 - `src/lib/dossierParser.ts` — Line-indexed markdown table & section parser (no hardcoded country answers)
-- `src/lib/launchBrief.ts` — Corridor diff engine, Verify-First auditor, and Markdown exporter
-- `src/lib/riskAndTimeline.ts` — Regulatory lead-time calculator and 2×2 risk assessment matrix
-- `src/lib/founderPlaybook.ts` — Dynamic Required Documents Pack, launch checklist, and security audit generator
-- `src/lib/launchBrief.test.ts` — `node:test` verification suite covering all 54 dossiers, auditors, and matrix/timeline calculations
+- `src/lib/launchBrief.ts` — Corridor diff engine, Verify-First auditor, and SHA-256-stamped Markdown exporter
+- `src/lib/riskAndTimeline.ts` — Regulatory lead-time Gantt calculator, 2×2 risk matrix, and 3×3 Compliance Gap Heatmap
+- `src/lib/complianceCalendar.ts` & `src/lib/stakeholderMatrix.ts` — Deadline `.ics` generator and regulator engagement matrix with CSV export
+- `src/lib/offlineCache.ts` & `src/lib/syncAndConnectivity.ts` — IndexedDB persistence, sync status reporting, and offline connectivity guard
+- `src/lib/integrity.ts` & `src/lib/apiSecurity.ts` — Pure SHA-256 fingerprinting, CSV formula-injection neutralization, rate limiting, and input sanitization
+- `src/lib/launchBrief.test.ts` — `node:test` verification suite covering all 54 dossiers, auditors, heatmap, calendar, stakeholder CSV, integrity hashes, and API security
 
 ---
 
@@ -105,11 +109,12 @@ RegulatorySubmission
 | Layer | Implemented / Open Baseline | IBM / Enterprise Option (sugg.) | Notes |
 |---|---|---|---|
 | Dossier Ingestion & Parsing | TypeScript + Node `fs` (`dossierParser.ts`) | IBM Watson Discovery | Reads `africa-regulatory/*.md` directly with line provenance |
-| Backend API & Grounded AI | Express (`server.ts`) + `@google/genai` | IBM watsonx.ai (Granite models) | Server-side only; zero API keys in browser bundle |
-| Frontend Workspace | React 19 + TypeScript + Vite + Tailwind CSS | IBM Carbon Design System | Responsive across mobile, tablet, and desktop |
+| Backend API & Grounded AI | Express (`server.ts`) / Vercel `api/*.ts` + `@google/genai` | IBM watsonx.ai (Granite models) | Server-side only; rate-limited; zero API keys in browser bundle |
+| Frontend Workspace | React 19 + TypeScript + Vite + Tailwind CSS + D3 | IBM Carbon Design System | Responsive across mobile (`390px`), tablet (`768px`), and desktop |
+| Offline & Client State | Workbox Service Worker + IndexedDB + `localStorage` | IBM Cloudant / Sync | Works offline for cached dossiers, last brief, checklists, and stakeholders |
 | Master Data & Dedupe (prod) | Postgres + fuzzy-match (`pg_trgm`) | IBM MDM | Dedupe cross-border growers, merchants, and customs lots |
-| Compliance & Risk Governance | Dynamic Verify-First Auditor + `localStorage` sign-off | IBM OpenPages | Track counsel verification and regulatory obligations |
-| Orchestration & Reporting | Cron/Airflow/Prefect + Markdown/PDF print export | IBM Watson Orchestrate / Cognos | Automated periodic tax, FX, and customs filings |
+| Compliance & Risk Governance | Verify-First Auditor + Stakeholder Matrix + `.ics` Calendar | IBM OpenPages | Track counsel verification, deadlines, and agency outreach |
+| Artifact Integrity & Export | jsPDF 4-page PDF + Markdown + pure SHA-256 digest | IBM Watson Orchestrate / Cognos | Tamper-evident SHA-256 brief digest and RFC 5545 `.ics` export |
 | Testing & CI | `node:test` (`tsx --test`), `tsc --noEmit`, Vite build | GitHub Actions / IBM Code Engine | Automated regression gate before deployment |
 
 > Keep `GEMINI_API_KEY` and any production credentials strictly server-side in environment secrets (never commit `.env`); use `.env.example` for placeholder documentation only.
@@ -124,6 +129,7 @@ RegulatorySubmission
 - [ ] Align **Bank of Zambia** FX settlement, ZMW invoicing, and dividend/royalty repatriation procedures (`zambia.md §2`) alongside **Bank of Tanzania** home-country rules (`tanzania.md §2`).
 - [ ] Complete **land use and lease diligence** for any Zambian aggregation hubs, warehouses, cold-storage facilities, or outgrower land contracts (`zambia.md §4`).
 - [ ] Prepare **SADC Trade Protocol & SPS Certificate of Origin** paperwork for cross-border produce (do **not** rely on Tanzania's **EAC** customs permits when entering Zambia — `zambia.md §1`).
+- [ ] Export recurring filings into your team calendar via the **Compliance Calendar (`.ics`)** and log agency outreach statuses in the **Stakeholder Matrix**.
 - [ ] Resolve every flagged **Verify-First** item in Section 06 of the Launch Brief with local counsel before signing commercial or lease commitments.
 
 ## 7. Product, data & integration checklist
@@ -131,17 +137,17 @@ RegulatorySubmission
 - [ ] Track grower/customer KYC, produce lot origin, phytosanitary certificates, customs manifests, and tax filings in a unified ledger (`§3` schema).
 - [ ] Reuse **English** B2B/enterprise contracts from Tanzania (`tanzania.md §1`, `zambia.md §1`); translate or replace any **Swahili-only** field contracts, consent forms, and product labels before Zambia launch.
 - [ ] Adapt grower-facing SMS/voice onboarding for **Bemba, Nyanja, and Tonga** regions where operating (`zambia.md §1`).
-- [ ] Sequence incorporation, ZDA filing, ZICTA registration, tax setup, and §4 permits using the app's **Regulatory Timeline Visualizer** (target 8–12 week baseline depending on critical flags).
+- [ ] Sequence incorporation, ZDA filing, ZICTA registration, tax setup, and §4 permits using the app's **Regulatory Timeline Visualizer** and **Compliance Gap Heatmap**.
 - [ ] Monitor high-impact/high-probability items in the **Risk Assessment** 2×2 matrix and close mitigation owners prior to border trials.
 
 ## 8. Security & data-protection checklist
 
-- [ ] Keep **API keys and credentials out of source control** — `.gitignore` excludes `.env*` while keeping `.env.example` placeholder-only. Never commit keys, DB URLs, or personal data.
-- [ ] Keep all AI calls (`/api/summarize`, `/api/chat`) strictly on the Express backend (`server.ts`) so `GEMINI_API_KEY` never reaches the browser bundle.
-- [ ] Sanitize uploaded `.md` dossier filenames on `POST /api/dossiers/upload` (`^[a-z0-9][a-z0-9-_]*\.md$`) to block path traversal (`../`).
+- [x] Keep **API keys and credentials out of source control** — `.gitignore` excludes `.env*` while keeping `.env.example` placeholder-only.
+- [x] Keep all AI calls (`/api/summarize`, `/api/chat`) strictly on the Express/Vercel backend with per-IP rate limiting and control-character/size sanitization.
+- [x] Sanitize uploaded `.md` dossier filenames on `POST /api/dossiers/upload` (`^[a-z0-9][a-z0-9-_]*\.md$`) and enforce per-file byte (`256 KB`) and count (`20`) limits.
+- [x] Fingerprint (**SHA-256**) exported Markdown & PDF launch briefs (`src/lib/integrity.ts`) and neutralize spreadsheet formula prefixes in exported CSV stakeholder reports.
 - [ ] Apply **least-privilege RBAC and ownership checks** before persisting confidential founder documents, grower IDs, or financial ledgers in a production database.
-- [ ] Encrypt **PII at rest and in transit (TLS)** and log **who/what/when** accessed customer, grower, or compliance records (**ZICTA** / **PDPC** accountability).
-- [ ] Fingerprint (**SHA-256**) exported compliance artifacts and track `draft → submitted` state transitions in an append-only audit log.
+- [ ] Encrypt **PII at rest and in transit (TLS)** and log **who/what/when** accessed customer, grower, or compliance records (**ZICTA** / **PDPC** accountability) when moving beyond browser-local planning state.
 
 ## 9. Tax & finance checklist
 
@@ -155,7 +161,7 @@ RegulatorySubmission
 
 - **Shared bloc advantage**: Both Tanzania and Zambia are **SADC** members (`tanzania.md §1`, `zambia.md §1`) — standardize SADC Rules of Origin and SPS workflows first.
 - **New bloc unlocked**: Expanding into Zambia opens **COMESA** market access (`zambia.md §1`) for follow-on corridors such as **Zambia → Malawi** (Edtech/Agritech inside SADC & COMESA) or **Kenya → Rwanda / Tanzania** (inside EAC).
-- **Multi-sector reuse**: Switch sectors (`Fintech`, `Healthtech`, `Edtech`, `Retail & ecommerce`, `Energy & manufacturing`) or compare up to 4 candidate markets side-by-side in the **Compare Markets** tab using all 54 dossiers in `africa-regulatory/`.
+- **Multi-sector reuse**: Switch sectors (`Fintech`, `Healthtech`, `Edtech`, `Retail & ecommerce`, `Energy & manufacturing`) or inspect all 53 candidate target markets in the **Expansion Strategy Map** and **Compare Markets** tabs.
 
 ---
 
