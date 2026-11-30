@@ -15,6 +15,7 @@ import {
   buildSecurityAuditFindings,
 } from '../lib/founderPlaybook';
 import { buildLaunchRoadmap } from '../lib/marketComparison';
+import { getBundledPlaybooks } from '../lib/bundledDossiers';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
 
@@ -66,14 +67,22 @@ export function PlaybookAndSecurityView({
 
   useEffect(() => {
     fetch('/api/playbooks')
-      .then((res) => (res.ok ? res.json() : { playbooks: [] }))
+      .then(async (res) => {
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.includes('application/json')) {
+          return (await res.json()) as { playbooks?: PlaybookFile[] };
+        }
+        return { playbooks: getBundledPlaybooks() };
+      })
       .then((data: { playbooks?: PlaybookFile[] }) => {
-        if (Array.isArray(data.playbooks)) {
+        if (Array.isArray(data.playbooks) && data.playbooks.length > 0) {
           setSavedTemplates(data.playbooks);
+        } else {
+          setSavedTemplates(getBundledPlaybooks());
         }
       })
       .catch(() => {
-        // Optional project template list
+        setSavedTemplates(getBundledPlaybooks());
       });
   }, []);
 

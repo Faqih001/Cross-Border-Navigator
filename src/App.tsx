@@ -27,6 +27,7 @@ import {
   readCachedDossiers,
   readLastLaunchBrief,
 } from './lib/offlineCache';
+import { getBundledDossiers } from './lib/bundledDossiers';
 import { CountryDossier, SECTORS, SectorName, SourceRef } from './lib/types';
 import { RouteControlBar } from './components/RouteControlBar';
 import { BriefOverviewStrip } from './components/BriefOverviewStrip';
@@ -151,17 +152,56 @@ export default function App() {
         }
       }
 
-      const res = await fetch('/api/dossiers');
-      if (!res.ok) {
-        throw new Error(`Server returned ${res.status} while reading africa-regulatory/`);
-      }
-      const data = (await res.json()) as { dossiers: RawDossierPayload[] };
-      const parsed = data.dossiers
-        .map((item) => parseDossierMarkdown(item.rawMarkdown, item.fileName))
-        .sort((a, b) => a.countryName.localeCompare(b.countryName));
+      let parsed: CountryDossier[] = [];
+      let loadedFromServer = false;
 
-      setUsingOfflineCache(false);
-      setOfflineCachedAt(new Date().toISOString());
+      try {
+        const res = await fetch('/api/dossiers');
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          const data = (await res.json()) as { dossiers?: RawDossierPayload[] };
+          if (Array.isArray(data.dossiers) && data.dossiers.length > 0) {
+            parsed = data.dossiers
+              .map((item) => parseDossierMarkdown(item.rawMarkdown, item.fileName))
+              .sort((a, b) => a.countryName.localeCompare(b.countryName));
+            loadedFromServer = true;
+          }
+        }
+      } catch {
+        // Network error / offline — fall through to IndexedDB / bundled fallback
+      }
+
+      if (!loadedFromServer) {
+        const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        const cached = await readCachedDossiers();
+        if (isOffline && cached && cached.dossiers.length > 0) {
+          setDossiers((prev) => (prev.length > 0 ? prev : cached.dossiers));
+          setUsingOfflineCache(true);
+          setOfflineCachedAt(cached.cachedAt);
+          setLoadError(null);
+          return;
+        }
+
+        const bundled = getBundledDossiers();
+        if (bundled.length > 0) {
+          parsed = bundled
+            .map((item) => parseDossierMarkdown(item.rawMarkdown, item.fileName))
+            .sort((a, b) => a.countryName.localeCompare(b.countryName));
+          setUsingOfflineCache(isOffline);
+          setOfflineCachedAt(new Date().toISOString());
+        } else if (cached && cached.dossiers.length > 0) {
+          setDossiers((prev) => (prev.length > 0 ? prev : cached.dossiers));
+          setUsingOfflineCache(true);
+          setOfflineCachedAt(cached.cachedAt);
+          setLoadError(null);
+          return;
+        } else {
+          throw new Error('Unable to load dossier files from /api/dossiers, cache, or bundle.');
+        }
+      } else {
+        setUsingOfflineCache(false);
+        setOfflineCachedAt(new Date().toISOString());
+      }
 
       setDossiers((prev) => {
         const diskIds = new Set(parsed.map((p) => p.id));
@@ -278,16 +318,24 @@ export default function App() {
 
   const handleImportFiles = async (items: RawDossierPayload[], saveToDisk: boolean) => {
     if (saveToDisk) {
-      const res = await fetch('/api/dossiers/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ files: items }),
-      });
-      if (!res.ok) {
-        const errPayload = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errPayload.error || `Failed to save dossier to disk (${res.status})`);
+      try {
+        const res = await fetch('/api/dossiers/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ files: items }),
+        });
+        if (res.ok) {
+          await fetchDiskDossiers(true);
+        } else if (res.status !== 404 && res.status !== 405) {
+          const errPayload = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errPayload.error || `Failed to save dossier to disk (${res.status})`);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message.startsWith('Failed to save dossier')) {
+          throw err;
+        }
+        // Static/serverless hosts do not allow disk writes; persist locally in IndexedDB below
       }
-      await fetchDiskDossiers(true);
     }
 
     const newlyParsed = items.map((item) =>
