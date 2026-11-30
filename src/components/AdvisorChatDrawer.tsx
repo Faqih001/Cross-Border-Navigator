@@ -1,53 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Send, Trash2, MessageSquare, Loader2, AlertCircle, Copy, Check, WifiOff } from 'lucide-react';
-import { buildRequiredDocuments } from '../lib/founderPlaybook';
+import {
+  buildAdvisorContextPayload,
+  ChatMessage,
+  ChatRoleKey,
+  getAdvisorStarterPrompts,
+  ROLE_OPTIONS,
+} from '../lib/advisorChatConfig';
 import { LaunchBrief } from '../lib/types';
 import { FormattedAdvisorText } from './FormattedAdvisorText';
 import { BTN_ICON, BTN_PRIMARY_EMERALD } from './uiButton';
 
-export type ChatRoleKey = 'general' | 'fast' | 'interactive' | 'deep';
-
-interface ChatRoleOption {
-  key: ChatRoleKey;
-  label: string;
-  model: string;
-  description: string;
-}
-
-const ROLE_OPTIONS: ChatRoleOption[] = [
-  {
-    key: 'general',
-    label: 'Launch Advisor',
-    model: 'gemini-4-hydrogen',
-    description: 'General cross-border guidance & plain-English explanations',
-  },
-  {
-    key: 'fast',
-    label: 'Fast Lookup',
-    model: 'gemini-3.1-flash-lite',
-    description: 'Quick tax rates, document names & bloc answers',
-  },
-  {
-    key: 'interactive',
-    label: 'Playbook Architect',
-    model: 'gemini-4-hydrogen (High Thinking)',
-    description: 'Complex launch sequencing, checklists & data pipelines',
-  },
-  {
-    key: 'deep',
-    label: 'Deep Audit & Security',
-    model: 'gemini-4-hydrogen (Deep XHigh)',
-    description: 'Deep reasoning on Verify-First contradictions & security',
-  },
-];
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'model';
-  text: string;
-  modelUsed?: string;
-  roleLabel?: string;
-}
+export type { ChatRoleKey };
 
 interface AdvisorChatDrawerProps {
   isOpen: boolean;
@@ -83,55 +47,7 @@ export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorC
   if (!isOpen) return null;
 
   const activeRoleCfg = ROLE_OPTIONS.find((r) => r.key === selectedRole) || ROLE_OPTIONS[0];
-
-  const starterPrompts = brief
-    ? [
-        `What documents do I need first to launch ${brief.sector} from ${brief.home.countryName} into ${brief.target.countryName}?`,
-        `Explain the top Verify-First dossier errors between ${brief.home.fileName} and ${brief.target.fileName}.`,
-        `How do the ${brief.blocs.corridorSummary} bloc rules affect cross-border operations?`,
-      ]
-    : ['How do I compare two country dossiers?'];
-
-  const buildContextPayload = () => {
-    if (!brief) return {};
-    return {
-      route: `${brief.home.countryName} (${brief.home.fileName}) -> ${brief.target.countryName} (${brief.target.fileName})`,
-      sector: brief.sector,
-      regulators: brief.regulators.map((r) => ({
-        role: r.role,
-        home: `${r.homeName} [${r.homeSource.file} ${r.homeSource.section} L${r.homeSource.line}]`,
-        target: `${r.targetName} [${r.targetSource.file} ${r.targetSource.section} L${r.targetSource.line}]`,
-      })),
-      complianceStepsTarget: brief.compliance.targetSteps,
-      taxes: {
-        corporateTax: `${brief.taxes.corporateTax.homeRaw} -> ${brief.taxes.corporateTax.targetRaw} (${brief.taxes.corporateTax.deltaSummary})`,
-        vat: `${brief.taxes.vat.homeRaw} -> ${brief.taxes.vat.targetRaw} (${brief.taxes.vat.deltaSummary})`,
-      },
-      languages: {
-        home: brief.languages.homeOfficial.value,
-        target: brief.languages.targetOfficial.value,
-        impact: brief.languages.operationalImpact,
-      },
-      blocs: {
-        home: brief.blocs.homeBlocs.value,
-        target: brief.blocs.targetBlocs.value,
-        shared: brief.blocs.sharedBlocs,
-        corridor: brief.blocs.corridorSummary,
-      },
-      verifyFlags: brief.verifyFlags.slice(0, 8).map((f) => ({
-        severity: f.severity,
-        source: `${f.source.file} ${f.source.section} L${f.source.line}`,
-        title: f.title,
-        recommendation: f.recommendation,
-      })),
-      documentsNeeded: buildRequiredDocuments(brief).map((d) => ({
-        category: d.category,
-        title: d.title,
-        authority: d.issuingAuthority,
-        source: `${d.source.file} ${d.source.section} L${d.source.line}`,
-      })),
-    };
-  };
+  const starterPrompts = getAdvisorStarterPrompts(brief);
 
   const handleCopyMessage = async (msgId: string, text: string) => {
     try {
@@ -170,7 +86,7 @@ export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorC
         body: JSON.stringify({
           role: selectedRole,
           messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
-          briefContext: buildContextPayload(),
+          briefContext: buildAdvisorContextPayload(brief),
         }),
       });
 
@@ -204,21 +120,18 @@ export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorC
 
   return (
     <>
-      {/* Click-away backdrop behind floating button + anchored modal */}
       <div
         aria-hidden="true"
         onClick={onClose}
         className="no-print fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[1px]"
       />
 
-      {/* Anchored Chatbot Modal positioned directly on top of the floating launcher button */}
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Ask AI Advisor modal"
         className="no-print fixed z-50 bottom-[4.5rem] inset-x-3 sm:inset-x-auto sm:bottom-[4.75rem] sm:right-6 w-auto sm:w-[460px] md:w-[520px] max-h-[calc(100dvh-6rem)] sm:h-[min(74vh,620px)] bg-white border border-slate-200 rounded-2xl flex flex-col shadow-2xl overflow-hidden"
       >
-        {/* Header */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <MessageSquare className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
@@ -260,7 +173,6 @@ export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorC
           </div>
         </div>
 
-        {/* Role & Model Selector */}
         <div className="px-4 sm:px-5 py-2.5 border-b border-slate-200 bg-slate-50 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
             <span className="font-medium">Advisor Role &amp; Model</span>
@@ -289,20 +201,16 @@ export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorC
           <p className="text-[11px] text-slate-500">{activeRoleCfg.description}</p>
         </div>
 
-        {/* Offline Notice inside Modal */}
         {!isOnline && (
           <div
             role="status"
             className="px-5 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center gap-2 text-xs text-amber-950"
           >
             <WifiOff className="w-3.5 h-3.5 text-amber-800 shrink-0" aria-hidden="true" />
-            <span>
-              Offline mode active — AI Advisor queries require an internet connection.
-            </span>
+            <span>Offline mode active — AI Advisor queries require an internet connection.</span>
           </div>
         )}
 
-        {/* Scrollable Message Thread */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {messages.length === 0 ? (
             <div className="space-y-4 py-4">
@@ -328,9 +236,7 @@ export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorC
             messages.map((msg) => (
               <div
                 key={msg.id}
-                className={`flex flex-col ${
-                  msg.role === 'user' ? 'items-end' : 'items-start'
-                }`}
+                className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
                   className={`max-w-[94%] rounded-xl px-4 py-3 text-sm leading-relaxed ${
@@ -339,11 +245,7 @@ export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorC
                       : 'bg-slate-50 border border-slate-200 text-slate-800 w-full'
                   }`}
                 >
-                  {msg.role === 'user' ? (
-                    msg.text
-                  ) : (
-                    <FormattedAdvisorText text={msg.text} />
-                  )}
+                  {msg.role === 'user' ? msg.text : <FormattedAdvisorText text={msg.text} />}
                 </div>
                 {msg.role === 'model' && (
                   <div className="mt-1.5 w-full flex items-center justify-between gap-2 px-1">
@@ -393,7 +295,6 @@ export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorC
           <div ref={threadEndRef} />
         </div>
 
-        {/* Composer */}
         <form
           onSubmit={(e) => {
             e.preventDefault();

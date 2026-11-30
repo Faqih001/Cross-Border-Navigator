@@ -216,43 +216,83 @@ function nextDayIso(isoDate: string): string {
   return formatIsoDate(next);
 }
 
+function foldIcsLine(line: string): string {
+  const encoder = new TextEncoder();
+  if (encoder.encode(line).length <= 75) {
+    return line;
+  }
+
+  const segments: string[] = [];
+  let current = '';
+  let currentBytes = 0;
+
+  for (const ch of line) {
+    const chBytes = encoder.encode(ch).length;
+    const maxBytes = segments.length === 0 ? 75 : 74;
+    if (currentBytes + chBytes > maxBytes && current.length > 0) {
+      segments.push(segments.length === 0 ? current : ` ${current}`);
+      current = ch;
+      currentBytes = chBytes;
+    } else {
+      current += ch;
+      currentBytes += chBytes;
+    }
+  }
+
+  if (current.length > 0) {
+    segments.push(segments.length === 0 ? current : ` ${current}`);
+  }
+
+  return segments.join('\r\n');
+}
+
 export function generateComplianceIcs(
   brief: LaunchBrief,
   events: ComplianceDeadlineEvent[],
   generatedAt: Date = new Date(),
 ): string {
   const stamp = generatedAt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-  const lines: string[] = [
+  const sectorSlug = brief.sector.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const calName = `${brief.target.countryName} (${brief.sector}) Compliance Calendar`;
+  const calDesc = `Recurring regulatory, tax, FX, and licensing deadlines for ${brief.home.countryName} to ${brief.target.countryName} (${brief.sector}) generated from ${brief.target.fileName}.`;
+
+  const rawLines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Cross-Border Navigator//Regulatory Compliance Calendar//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${escapeIcsText(`${brief.target.countryName} (${brief.sector}) Compliance Calendar`)}`,
+    `X-WR-CALNAME:${escapeIcsText(calName)}`,
+    `X-WR-CALDESC:${escapeIcsText(calDesc)}`,
   ];
 
   for (const ev of events) {
     const dtStart = formatIcsDateCompact(ev.dueDateIso);
     const dtEnd = formatIcsDateCompact(nextDayIso(ev.dueDateIso));
-    const description = `${ev.summary} | Authority: ${ev.authority} | Source: ${ev.source.file} ${ev.source.section} L${ev.source.line}`;
+    const description = `${ev.summary}\nAuthority: ${ev.authority}\nCadence: ${ev.cadence}\nSource: ${ev.source.file} ${ev.source.section} L${ev.source.line}`;
 
-    lines.push('BEGIN:VEVENT');
-    lines.push(`UID:${ev.id}-${brief.sector.toLowerCase().replace(/[^a-z0-9]+/g, '')}@cbn.local`);
-    lines.push(`DTSTAMP:${stamp}`);
-    lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
-    lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
-    lines.push(`RRULE:${ev.rrule}`);
-    lines.push(`SUMMARY:${escapeIcsText(`[${brief.target.countryName}] ${ev.title}`)}`);
-    lines.push(`DESCRIPTION:${escapeIcsText(description)}`);
-    lines.push(`LOCATION:${escapeIcsText(`${ev.authority}, ${brief.target.countryName}`)}`);
-    lines.push('BEGIN:VALARM');
-    lines.push('ACTION:DISPLAY');
-    lines.push(`DESCRIPTION:${escapeIcsText(`Upcoming deadline: ${ev.title}`)}`);
-    lines.push(`TRIGGER:-P${ev.preparationLeadDays}D`);
-    lines.push('END:VALARM');
-    lines.push('END:VEVENT');
+    rawLines.push('BEGIN:VEVENT');
+    rawLines.push(`UID:${ev.id}-${sectorSlug}@cbn.local`);
+    rawLines.push(`DTSTAMP:${stamp}`);
+    rawLines.push(`DTSTART;VALUE=DATE:${dtStart}`);
+    rawLines.push(`DTEND;VALUE=DATE:${dtEnd}`);
+    rawLines.push(`RRULE:${ev.rrule}`);
+    rawLines.push(`SUMMARY:${escapeIcsText(`[${brief.target.countryName}] ${ev.title}`)}`);
+    rawLines.push(`DESCRIPTION:${escapeIcsText(description)}`);
+    rawLines.push(`LOCATION:${escapeIcsText(`${ev.authority}, ${brief.target.countryName}`)}`);
+    rawLines.push(`CATEGORIES:${escapeIcsText(ev.category)}`);
+    rawLines.push('STATUS:CONFIRMED');
+    rawLines.push('TRANSP:TRANSPARENT');
+    rawLines.push('CLASS:PUBLIC');
+    rawLines.push('SEQUENCE:0');
+    rawLines.push('BEGIN:VALARM');
+    rawLines.push('ACTION:DISPLAY');
+    rawLines.push(`DESCRIPTION:${escapeIcsText(`Upcoming deadline: ${ev.title}`)}`);
+    rawLines.push(`TRIGGER:-P${ev.preparationLeadDays}D`);
+    rawLines.push('END:VALARM');
+    rawLines.push('END:VEVENT');
   }
 
-  lines.push('END:VCALENDAR');
-  return `${lines.join('\r\n')}\r\n`;
+  rawLines.push('END:VCALENDAR');
+  return `${rawLines.map(foldIcsLine).join('\r\n')}\r\n`;
 }

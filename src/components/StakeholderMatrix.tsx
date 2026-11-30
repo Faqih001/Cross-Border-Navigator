@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   Download,
@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import {
   buildDefaultStakeholders,
-  createCustomStakeholder,
   exportStakeholdersToCsv,
   getStakeholderStorageKey,
   mergeStakeholdersWithDefaults,
@@ -20,12 +19,8 @@ import {
 } from '../lib/stakeholderMatrix';
 import { LaunchBrief, SourceRef } from '../lib/types';
 import { SourceTag } from './SourceTag';
-import {
-  BTN_FILTER,
-  BTN_PRIMARY_DARK,
-  BTN_PRIMARY_EMERALD,
-  BTN_SECONDARY,
-} from './uiButton';
+import { StakeholderContactForm } from './StakeholderContactForm';
+import { BTN_FILTER, BTN_PRIMARY_DARK, BTN_SECONDARY } from './uiButton';
 
 interface StakeholderMatrixProps {
   brief: LaunchBrief;
@@ -54,15 +49,6 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
   const [statusFilter, setStatusFilter] = useState<'All' | StakeholderStatus>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
-
-  const [newAgency, setNewAgency] = useState('');
-  const [newJurisdiction, setNewJurisdiction] =
-    useState<StakeholderContact['jurisdiction']>('Target');
-  const [newRole, setNewRole] = useState('');
-  const [newContactName, setNewContactName] = useState('');
-  const [newContactDetails, setNewContactDetails] = useState('');
-  const [newStatus, setNewStatus] = useState<StakeholderStatus>('not-contacted');
-  const [newNotes, setNewNotes] = useState('');
 
   useEffect(() => {
     try {
@@ -93,47 +79,13 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
     persistContacts(next);
   };
 
-  const handleAddContact = (e: FormEvent) => {
-    e.preventDefault();
-    if (!newAgency.trim()) return;
-    const created = createCustomStakeholder({
-      agencyName: newAgency,
-      jurisdiction: newJurisdiction,
-      roleMandate: newRole,
-      contactName: newContactName,
-      contactDetails: newContactDetails,
-      status: newStatus,
-      notes: newNotes,
-    });
+  const handleAddContact = (created: StakeholderContact) => {
     persistContacts([...contacts, created]);
-    setNewAgency('');
-    setNewRole('');
-    setNewContactName('');
-    setNewContactDetails('');
-    setNewStatus('not-contacted');
-    setNewNotes('');
     setShowAddForm(false);
   };
 
   const handleDeleteCustom = (id: string) => {
     persistContacts(contacts.filter((c) => c.id !== id));
-  };
-
-  const handleResetDefaults = () => {
-    persistContacts(defaultContacts);
-  };
-
-  const handleExportCsv = () => {
-    const csv = exportStakeholdersToCsv(brief, visibleContacts);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `stakeholders-${brief.home.id}-to-${brief.target.id}-${brief.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
   };
 
   const counts = useMemo(() => {
@@ -161,13 +113,25 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
     return matchesStatus && matchesQuery;
   });
 
+  const handleExportCsv = () => {
+    const csv = exportStakeholdersToCsv(brief, visibleContacts);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `stakeholders-${brief.home.id}-to-${brief.target.id}-${brief.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <section
       id="stakeholder-matrix"
       aria-labelledby="heading-stakeholder-matrix"
       className="bg-white border border-slate-200 rounded-xl overflow-hidden"
     >
-      {/* Header */}
       <div className="px-4 sm:px-6 py-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2.5">
@@ -193,7 +157,7 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
           </button>
           <button
             type="button"
-            onClick={handleResetDefaults}
+            onClick={() => persistContacts(defaultContacts)}
             className={`${BTN_SECONDARY} w-full sm:w-auto`}
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -210,7 +174,6 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
         </div>
       </div>
 
-      {/* Status Summary Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-slate-200 border-b border-slate-200 text-xs">
         <div className="bg-white px-4 py-3.5">
           <p className="text-slate-500">Not Contacted</p>
@@ -238,126 +201,15 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
         </div>
       </div>
 
-      {/* Add Custom Stakeholder Form */}
       {showAddForm && (
-        <form
-          onSubmit={handleAddContact}
-          className="p-4 sm:p-6 bg-slate-50 border-b border-slate-200 space-y-4"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-900">
-              Add Custom Regulatory / Agency Contact
-            </h3>
-            <span className="text-xs text-slate-500">Saved automatically to local storage</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <label className="space-y-1 text-xs">
-              <span className="font-medium text-slate-700 block">Agency / Regulator Name *</span>
-              <input
-                type="text"
-                required
-                value={newAgency}
-                onChange={(e) => setNewAgency(e.target.value)}
-                placeholder={`e.g., ${brief.target.centralBank.name}`}
-                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
-              />
-            </label>
-
-            <label className="space-y-1 text-xs">
-              <span className="font-medium text-slate-700 block">Jurisdiction</span>
-              <select
-                value={newJurisdiction}
-                onChange={(e) =>
-                  setNewJurisdiction(e.target.value as StakeholderContact['jurisdiction'])
-                }
-                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
-              >
-                <option value="Target">Target ({brief.target.countryName})</option>
-                <option value="Home">Home ({brief.home.countryName})</option>
-                <option value="Corridor">Cross-Border / Bloc</option>
-              </select>
-            </label>
-
-            <label className="space-y-1 text-xs">
-              <span className="font-medium text-slate-700 block">Initial Status</span>
-              <select
-                value={newStatus}
-                onChange={(e) => setNewStatus(e.target.value as StakeholderStatus)}
-                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
-              >
-                {STATUS_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {STAKEHOLDER_STATUS_LABELS[key]}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="space-y-1 text-xs">
-              <span className="font-medium text-slate-700 block">Role / Permit Mandate</span>
-              <input
-                type="text"
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value)}
-                placeholder="e.g., Sandbox approval or local counsel"
-                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
-              />
-            </label>
-
-            <label className="space-y-1 text-xs">
-              <span className="font-medium text-slate-700 block">Contact Person / Desk</span>
-              <input
-                type="text"
-                value={newContactName}
-                onChange={(e) => setNewContactName(e.target.value)}
-                placeholder="e.g., Licensing Desk / Jane Doe"
-                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
-              />
-            </label>
-
-            <label className="space-y-1 text-xs">
-              <span className="font-medium text-slate-700 block">Email / Phone / Portal</span>
-              <input
-                type="text"
-                value={newContactDetails}
-                onChange={(e) => setNewContactDetails(e.target.value)}
-                placeholder="e.g., licensing@authority.gov · +260..."
-                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
-              />
-            </label>
-          </div>
-
-          <label className="space-y-1 text-xs block">
-            <span className="font-medium text-slate-700 block">Outreach Notes</span>
-            <input
-              type="text"
-              value={newNotes}
-              onChange={(e) => setNewNotes(e.target.value)}
-              placeholder="Next steps, fee quote, or meeting follow-up..."
-              className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
-            />
-          </label>
-
-          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAddForm(false)}
-              className={`${BTN_SECONDARY} w-full sm:w-auto`}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={`${BTN_PRIMARY_EMERALD} w-full sm:w-auto`}
-            >
-              Save Stakeholder
-            </button>
-          </div>
-        </form>
+        <StakeholderContactForm
+          brief={brief}
+          statusKeys={STATUS_KEYS}
+          onAdd={handleAddContact}
+          onCancel={() => setShowAddForm(false)}
+        />
       )}
 
-      {/* Filter & Search Toolbar */}
       <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5 sm:pb-0">
           {(['All', ...STATUS_KEYS] as const).map((st) => {
@@ -396,7 +248,6 @@ export function StakeholderMatrix({ brief, onInspectSource }: StakeholderMatrixP
         </label>
       </div>
 
-      {/* Stakeholder List */}
       <div className="divide-y divide-slate-200" data-testid="stakeholder-matrix-list">
         {visibleContacts.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-500">

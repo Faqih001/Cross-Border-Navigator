@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Calendar, CalendarPlus, Download, Bell } from 'lucide-react';
+import { Calendar, Check, Download, Bell } from 'lucide-react';
 import {
   buildComplianceCalendar,
   ComplianceCadence,
@@ -19,32 +19,63 @@ type CadenceFilter = 'All' | ComplianceCadence;
 
 export function ComplianceCalendar({ brief, onInspectSource }: ComplianceCalendarProps) {
   const [cadenceFilter, setCadenceFilter] = useState<CadenceFilter>('All');
+  const [downloadedId, setDownloadedId] = useState<string | null>(null);
 
   const events = useMemo(() => buildComplianceCalendar(brief), [brief]);
   const visibleEvents = events.filter(
     (ev) => cadenceFilter === 'All' || ev.cadence === cadenceFilter,
   );
 
-  const downloadIcs = (items: ComplianceDeadlineEvent[], fileName: string) => {
+  /**
+   * Exports either an individual regulatory reporting deadline or a collection
+   * of deadlines into an RFC 5545 .ics file compatible with Google Calendar and Outlook.
+   */
+  const exportDeadlinesToIcs = (
+    targetEvents: ComplianceDeadlineEvent | ComplianceDeadlineEvent[],
+    customFileName?: string,
+  ) => {
+    const items = Array.isArray(targetEvents) ? targetEvents : [targetEvents];
+    if (items.length === 0) return;
+
+    const sectorSlug = brief.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const defaultName =
+      items.length === 1
+        ? `${items[0].id}-${sectorSlug}.ics`
+        : `compliance-calendar-${brief.target.id}-${sectorSlug}.ics`;
+
     const icsContent = generateComplianceIcs(brief, items);
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = fileName;
+    a.download = customFileName || defaultName;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+
+    const marker = items.length === 1 ? items[0].id : 'all';
+    setDownloadedId(marker);
+    window.setTimeout(() => {
+      setDownloadedId((curr) => (curr === marker ? null : curr));
+    }, 2000);
   };
 
   const handleExportAll = () => {
-    const slug = `${brief.target.id}-${brief.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-    downloadIcs(visibleEvents, `compliance-calendar-${slug}.ics`);
+    exportDeadlinesToIcs(events);
+  };
+
+  const handleExportFiltered = () => {
+    const sectorSlug = brief.sector.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const cadenceSlug = cadenceFilter.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    exportDeadlinesToIcs(
+      visibleEvents,
+      `compliance-calendar-${brief.target.id}-${sectorSlug}-${cadenceSlug}.ics`,
+    );
   };
 
   const handleExportSingle = (ev: ComplianceDeadlineEvent) => {
-    downloadIcs([ev], `${ev.id}.ics`);
+    exportDeadlinesToIcs(ev);
   };
 
   const cadences: CadenceFilter[] = ['All', 'Monthly', 'Quarterly', 'Semi-Annual', 'Annual'];
@@ -69,15 +100,37 @@ export function ComplianceCalendar({ brief, onInspectSource }: ComplianceCalenda
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportAll}
-          disabled={visibleEvents.length === 0}
-          className={`${BTN_PRIMARY_DARK} no-print w-full sm:w-auto`}
-        >
-          <Download className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Export Calendar (.ics)</span>
-        </button>
+        <div className="no-print flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {cadenceFilter !== 'All' && visibleEvents.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportFiltered}
+              className={`${BTN_COMPACT_OUTLINE} w-full sm:w-auto`}
+              data-testid="export-filtered-ics"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-800" aria-hidden="true" />
+              <span>Export {cadenceFilter} ({visibleEvents.length})</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleExportAll}
+            disabled={events.length === 0}
+            className={`${BTN_PRIMARY_DARK} w-full sm:w-auto`}
+            data-testid="export-all-ics"
+          >
+            {downloadedId === 'all' ? (
+              <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+            ) : (
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {downloadedId === 'all'
+                ? 'Exported All (.ics)'
+                : `Export All Deadlines (${events.length}) (.ics)`}
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Bar */}
@@ -104,56 +157,65 @@ export function ComplianceCalendar({ brief, onInspectSource }: ComplianceCalenda
           })}
         </div>
         <span className="text-[11px] font-mono text-slate-500">
-          RFC 5545 .ics export · Google / Outlook / Apple Calendar compatible
+          RFC 5545 .ics · Google Calendar &amp; Outlook compatible
         </span>
       </div>
 
       {/* Deadline Rows */}
       <div className="divide-y divide-slate-200" data-testid="compliance-calendar-list">
-        {visibleEvents.map((ev) => (
-          <div
-            key={ev.id}
-            className="p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
-          >
-            <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
-              <div className="w-full sm:w-24 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex sm:block items-center justify-between sm:text-center font-mono">
-                <p className="text-[11px] font-semibold text-emerald-900 uppercase">
-                  {ev.cadence}
-                </p>
-                <p className="text-xs font-semibold text-slate-900 tabular-nums sm:mt-0.5">
-                  {ev.dueDisplay}
-                </p>
-              </div>
-
-              <div className="space-y-1 min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="font-medium text-slate-800">{ev.category}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{ev.authority}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums">
-                    <Bell className="w-3 h-3 text-amber-700" aria-hidden="true" />
-                    {ev.preparationLeadDays}d lead alert
-                  </span>
+        {visibleEvents.map((ev) => {
+          const isDownloaded = downloadedId === ev.id;
+          return (
+            <div
+              key={ev.id}
+              className="p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+            >
+              <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
+                <div className="w-full sm:w-24 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex sm:block items-center justify-between sm:text-center font-mono">
+                  <p className="text-[11px] font-semibold text-emerald-900 uppercase">
+                    {ev.cadence}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-900 tabular-nums sm:mt-0.5">
+                    {ev.dueDisplay}
+                  </p>
                 </div>
-                <h3 className="text-sm font-semibold text-slate-900">{ev.title}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">{ev.summary}</p>
+
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className="font-medium text-slate-800">{ev.category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{ev.authority}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums">
+                      <Bell className="w-3 h-3 text-amber-700" aria-hidden="true" />
+                      {ev.preparationLeadDays}d lead alert
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-semibold text-slate-900">{ev.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{ev.summary}</p>
+                </div>
+              </div>
+
+              <div className="no-print flex flex-wrap items-center gap-2.5 shrink-0 self-start lg:self-center">
+                <SourceTag source={ev.source} onInspect={onInspectSource} compact />
+                <button
+                  type="button"
+                  onClick={() => handleExportSingle(ev)}
+                  aria-label={`Download ${ev.title} (.ics)`}
+                  data-testid={`download-ics-${ev.id}`}
+                  className={BTN_COMPACT_OUTLINE}
+                >
+                  {isDownloaded ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 text-emerald-800" aria-hidden="true" />
+                  )}
+                  <span>{isDownloaded ? 'Downloaded (.ics)' : 'Download (.ics)'}</span>
+                </button>
               </div>
             </div>
-
-            <div className="no-print flex flex-wrap items-center gap-2.5 shrink-0 self-start lg:self-center">
-              <SourceTag source={ev.source} onInspect={onInspectSource} compact />
-              <button
-                type="button"
-                onClick={() => handleExportSingle(ev)}
-                className={BTN_COMPACT_OUTLINE}
-              >
-                <CalendarPlus className="w-3.5 h-3.5 text-emerald-800" aria-hidden="true" />
-                <span>Add (.ics)</span>
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

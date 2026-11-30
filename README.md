@@ -3,11 +3,18 @@
 ## IBM Dev Day Challenge
 
 **Project:** Cross-Border Navigator  
+**Live Deployment:** [https://cross-border-navigator-one.vercel.app/](https://cross-border-navigator-one.vercel.app/)  
 **Use Case:** Cross-Border African Expansion Planning (All 54 Countries · 6 Sectors)  
 **Demonstration Route:** Tanzania → Zambia (`Agritech`)  
 **Team Members:**
 - FAKII MOHAMMED
 - EMMANUEL KAI
+
+---
+
+![Cross-Border Navigator Live Web App Preview](docs/app-preview.png)
+
+> Live workspace at [https://cross-border-navigator-one.vercel.app/](https://cross-border-navigator-one.vercel.app/) showing the Tanzania → Zambia Agritech Launch Brief, side-by-side corporate tax/VAT deltas, language and regional bloc coverage, grounded plain-language founder briefing, and floating Ask AI Advisor launcher.
 
 ---
 
@@ -47,7 +54,7 @@ Cross-Border Navigator turns static Markdown dossiers into a live, responsive de
 ## 4. Key Features
 
 ### Country-to-Country Launch Brief & Regulatory Timeline
-Compare central banks, data protection authorities, sector regulators, corporate tax, VAT, investment promotion agencies, language shifts, and shared regional blocs—paired with a Gantt **Regulatory Timeline Visualizer** and **Compliance Calendar** exporting `.ics` filing reminders.
+Compare central banks, data protection authorities, sector regulators, corporate tax, VAT, investment promotion agencies, language shifts, and shared regional blocs—paired with a Gantt **Regulatory Timeline Visualizer** and **Compliance Calendar** featuring per-event **Download (.ics)** buttons and bulk calendar export (`.ics`) for Google Calendar and Outlook.
 
 ### Risk Assessment & Compliance Gap Heatmap
 Evaluate corridor risks across a **2×2 Impact vs. Probability Matrix** and a color-coded **3×3 Compliance Gap Heatmap** (Difficulty × Time-to-Completion) ranking schedule bottlenecks so founders prioritize high-risk filings first.
@@ -105,7 +112,7 @@ Download a **4-page High-Fidelity PDF**, **Markdown Brief** (with UTC timestamp 
 - **Frontend:** React 19, TypeScript, Tailwind CSS v4, Lucide icons
 - **Visualizations & Export:** D3 + `topojson-client` + `world-atlas`, `jsPDF` + `jspdf-autotable`, RFC 5545 `.ics` generator, pure TypeScript SHA-256 integrity stamper
 - **Offline & PWA:** `vite-plugin-pwa` (Workbox Service Worker), IndexedDB (`cbn-offline-cache`), Web App Manifest & multi-size favicons
-- **Backend & Deployment:** Express (`server.ts`) with Vite middleware in dev; Vercel Serverless Functions (`api/dossiers.ts`, `api/playbooks.ts`, `api/summarize.ts`, `api/chat.ts`, `api/health.ts`) configured via `vercel.json`
+- **Backend & Deployment:** Modular Express (`server.ts`, `server/dossierRoutes.ts`, `server/aiAdvisorRoutes.ts`) with Vite middleware in dev; Vercel Serverless Functions (`api/dossiers.ts`, `api/playbooks.ts`, `api/summarize.ts`, `api/chat.ts`, `api/health.ts`) configured via `vercel.json`
 - **AI Grounding:** `@google/genai` (server-side only via `GEMINI_API_KEY` with rate limiting & input sanitization)
 - **Testing:** `node:test` via `tsx --test` + `tsc --noEmit`
 
@@ -122,46 +129,77 @@ Cross-Border-Navigator/
 │   ├── health.ts                       # Health & dossier count check
 │   ├── playbooks.ts                    # Reads playbooks/*.md reference files
 │   └── summarize.ts                    # Executive plain-language summary (rate-limited)
+├── docs/
+│   └── app-preview.png                 # Live application screenshot for README
 ├── playbooks/                          # Reference Launch Checklist & Security Assessment .md files
 ├── public/                             # Multi-size favicons (.ico, .svg, PNGs) & PWA icons
+├── server/                             # Modular Express API routers
+│   ├── aiAdvisorRoutes.ts              # Grounded multi-role Gemini /api/summarize & /api/chat routes
+│   └── dossierRoutes.ts                # /api/health, /api/dossiers, /api/dossiers/upload, /api/playbooks
 ├── src/
 │   ├── components/
 │   │   ├── AdvisorChatDrawer.tsx       # Floating Ask AI Advisor modal anchored above toggle button
+│   │   ├── AfricaGeoMapCard.tsx        # Interactive D3 Africa SVG container, zoom controls & hover card
+│   │   ├── AppHeader.tsx               # Sticky header navigation, Export Brief menu & mobile drawer
 │   │   ├── BrandMark.tsx               # SVG compass brand logo
+│   │   ├── BriefLanguageBlocSection.tsx# Sections 04–05 (Language Shifts & Regional Trade Blocs)
 │   │   ├── BriefOverviewStrip.tsx      # 4 KPI cards & AI executive summary panel
-│   │   ├── BriefSections.tsx           # Sections 01–05 (Regulators, Steps, Taxes, Languages, Blocs)
-│   │   ├── ComplianceCalendar.tsx      # Regulatory deadlines & RFC 5545 .ics export
+│   │   ├── BriefSections.tsx           # Sections 01–02 + composition of Sections 03–05
+│   │   ├── BriefTaxSection.tsx         # Section 03 (CIT, VAT, Incentives & Holding Structure)
+│   │   ├── ComplianceCalendar.tsx      # Regulatory deadlines with per-event & bulk .ics export
+│   │   ├── ComplianceGapHeatmap.tsx    # 3×3 Difficulty × Lead-Time bottleneck heatmap
 │   │   ├── CountryDropdown.tsx         # Searchable country selector
-│   │   ├── DocumentsNeededView.tsx     # Required document pack & readiness tracker
+│   │   ├── DocumentsNeededView.tsx     # Required document pack & Stakeholder Matrix wrapper
 │   │   ├── DossierDrawer.tsx           # Raw markdown line inspector & IndexedDB Sync Status bar
-│   │   ├── ExpansionStrategyMap.tsx    # Interactive D3 Africa choropleth & ease-of-entry panel
+│   │   ├── ExpansionStrategyMap.tsx    # Corridor strategy workspace & bloc peers sidebar
 │   │   ├── FormattedAdvisorText.tsx    # Safe Markdown renderer for AI outputs
 │   │   ├── ImportDossierModal.tsx      # Upload custom .md dossiers to disk / IndexedDB
-│   │   ├── MarketExplorerView.tsx      # 54-market screener & CIT/VAT/WHT simulator
+│   │   ├── MarketExplorerView.tsx      # Benchmark corridors, tax simulator & market screener host
+│   │   ├── MarketScreenerSection.tsx   # Filterable/sortable 54-country expansion screener
 │   │   ├── OfflineConnectivityGuard.tsx# Online/offline capability & sync status banner
 │   │   ├── PWAControls.tsx             # Install prompt & online-status hook
+│   │   ├── PinnedMarketsMatrix.tsx     # Side-by-side pinned market comparison grid
 │   │   ├── PlaybookAndSecurityView.tsx # 8-week roadmap, interactive checklist & security audit
 │   │   ├── RegulatoryTimeline.tsx      # Gantt lead-time visualizer
-│   │   ├── RiskAssessmentView.tsx      # 2x2 Risk Matrix, Compliance Gap Heatmap & Risk Register
+│   │   ├── RiskAssessmentView.tsx      # Risk index summary, 2×2 Matrix, Gap Heatmap & Register
+│   │   ├── RiskRegisterSection.tsx     # Detailed corridor risk register & mitigations
 │   │   ├── RouteControlBar.tsx         # Corridor, sector & dossier refresh/import bar
 │   │   ├── SourceTag.tsx               # Clickable file/section/line citation link
+│   │   ├── StakeholderContactForm.tsx  # Add-contact form for agency engagement tracking
 │   │   ├── StakeholderMatrix.tsx       # Regulator contact & engagement tracker + CSV export
+│   │   ├── TaxImpactSimulator.tsx      # CIT, WHT repatriation & VAT cashflow simulator
 │   │   ├── VerifyFirstPanel.tsx        # Automated contradiction flags & counsel sign-off tracker
+│   │   ├── WorkspaceTabBar.tsx         # 7-tab workspace switcher
 │   │   └── uiButton.ts                 # Standardized responsive button presets
+│   ├── hooks/
+│   │   └── useDossierStore.ts          # IndexedDB hydration, server sync & custom dossier uploads
 │   ├── lib/
+│   │   ├── advisorChatConfig.ts        # AI Advisor roles, starter prompts & context payload builder
+│   │   ├── africaMapD3.ts              # Pure D3 Africa choropleth, corridor arc & zoom renderer
 │   │   ├── apiSecurity.ts              # Rate limiting, control-char sanitization & payload bounds
+│   │   ├── briefExporter.ts            # Cited Markdown brief exporter + SHA-256 stamp
+│   │   ├── briefHelpers.ts             # URL state, storage sign-offs & AI brief summary context
 │   │   ├── bundledDossiers.ts          # Vite raw .md bundle fallback for offline/static builds
-│   │   ├── complianceCalendar.ts       # Recurring filing calculator & .ics generator
+│   │   ├── complianceCalendar.ts       # Recurring filing calculator & single/bulk RFC 5545 .ics export
+│   │   ├── complianceGapHeatmap.ts     # 3×3 Difficulty × Time-to-Completion heatmap builder
+│   │   ├── dossierAuditor.ts           # Verify-First contradiction & template bleed detector
 │   │   ├── dossierParser.ts            # Line-indexed Markdown parser
-│   │   ├── founderPlaybook.ts          # Document pack, checklist & security audit builders
+│   │   ├── founderPlaybook.ts          # Interactive launch checklist & Markdown playbook builder
 │   │   ├── integrity.ts                # Synchronous SHA-256 stamper & CSV formula escaping
 │   │   ├── launchBrief.test.ts         # Deterministic node:test verification suite
-│   │   ├── launchBrief.ts              # Corridor diff engine, Verify-First auditor & MD export
+│   │   ├── launchBrief.ts              # Corridor diff engine & auditor/exporter barrel
 │   │   ├── markdownFormat.ts           # Lightweight structured markdown parser
 │   │   ├── marketComparison.ts         # 54-market screener, tax simulator & launch roadmap
 │   │   ├── offlineCache.ts             # IndexedDB persistence for dossiers & last brief
-│   │   ├── pdfExporter.ts              # 4-page jsPDF executive brief generator + SHA-256 stamp
-│   │   ├── riskAndTimeline.ts          # Timeline Gantt, 2x2 Risk Matrix & Gap Heatmap engine
+│   │   ├── pdfExporter.ts              # 4-page jsPDF orchestrator + SHA-256 stamp
+│   │   ├── pdfRiskAuditPages.ts        # PDF Pages 3–4 (2×2 Risk Matrix, Register & Audit)
+│   │   ├── pdfSummaryPages.ts          # PDF Pages 1–2 (KPIs, Regulators, Taxes, Gantt & Docs)
+│   │   ├── pdfTheme.ts                 # PDF typography, palette, ASCII folding & footers
+│   │   ├── regulatoryTimeline.ts       # Corridor milestone Gantt estimator
+│   │   ├── requiredDocuments.ts        # Sector-specific required filing & document pack builder
+│   │   ├── riskAndTimeline.ts          # Barrel export for timeline, risk matrix & gap heatmap
+│   │   ├── riskMatrix.ts               # 2×2 Impact vs. Probability corridor risk engine
+│   │   ├── securityAudit.ts            # Pre-launch vulnerability & compliance audit builder
 │   │   ├── stakeholderMatrix.ts        # Default corridor contacts, merge & safe CSV export
 │   │   ├── strategyMap.ts              # Africa ISO mapping & ease-of-entry scoring
 │   │   ├── syncAndConnectivity.ts      # IndexedDB/server sync status & offline guard copy
@@ -174,7 +212,7 @@ Cross-Border-Navigator/
 ├── package.json
 ├── README-checklist.md
 ├── README-vulnerability.md
-├── server.ts                           # Express dev/prod server + Vite middleware
+├── server.ts                           # Express entry point mounting server/* routers & Vite
 ├── vercel.json                         # Vercel build, SPA rewrites & included markdown assets
 └── vite.config.ts                      # Vite + Tailwind v4 + VitePWA Workbox config
 ```
@@ -204,6 +242,8 @@ npm run build                                   # Build production bundle & Serv
 ```
 
 ### Vercel Deployment
+
+Live production deployment: [https://cross-border-navigator-one.vercel.app/](https://cross-border-navigator-one.vercel.app/)
 
 Configured via `vercel.json` (`api/*.ts` bundles `africa-regulatory/**` and `playbooks/**`). Set `GEMINI_API_KEY` in Vercel Project Environment Variables for `/api/summarize` and `/api/chat`.
 

@@ -77,27 +77,29 @@ RegulatorySubmission
 
 ```
 [africa-regulatory/*.md (54 country dossiers) + user .md uploads + static raw bundle]
-    → Express (`server.ts`) & Vercel Serverless API (`api/dossiers.ts`, `api/playbooks.ts`, `api/health.ts`)
-    → Workbox Service Worker + IndexedDB (`src/lib/offlineCache.ts` + Sync Status + Offline Guard)
+    → Express (`server.ts` + `server/dossierRoutes.ts` + `server/aiAdvisorRoutes.ts`) & Vercel API (`api/*.ts`)
+    → Workbox Service Worker + IndexedDB (`src/hooks/useDossierStore.ts` + `src/lib/offlineCache.ts` + Sync Status + Offline Guard)
     → Pure Markdown Parser (`src/lib/dossierParser.ts`) with file/section/line provenance
-    → Cross-Border Engine (`launchBrief.ts` + `riskAndTimeline.ts` + `strategyMap.ts` + `founderPlaybook.ts`)
+    → Cross-Border Engine (`launchBrief.ts` / `dossierAuditor.ts` + `regulatoryTimeline.ts` / `riskMatrix.ts` / `complianceGapHeatmap.ts` + `strategyMap.ts` + `founderPlaybook.ts`)
         ├─ Side-by-side Regulators, Tax Deltas, Language Shift & Shared Blocs
         ├─ Verify-First Contradiction Auditor (critical / verify / note flags + sign-off)
-        ├─ Regulatory Timeline Visualizer (Gantt lead-time estimator) & Compliance Calendar (.ics)
+        ├─ Regulatory Timeline Visualizer (Gantt lead-time estimator) & Compliance Calendar (per-event & bulk `.ics`)
         ├─ 2×2 Impact vs. Probability Risk Matrix & 3×3 Compliance Gap Heatmap
-        ├─ D3 Africa Strategy Map & 54-Market Screener + Tax/WHT Repatriation Simulator
-        └─ Documents Pack + Stakeholder Matrix (.csv export with formula neutralization)
+        ├─ D3 Africa Strategy Map (`africaMapD3.ts`) & 54-Market Screener + Tax/WHT Simulator
+        └─ Documents Pack (`requiredDocuments.ts`) + Stakeholder Matrix (`.csv` export with formula neutralization)
     → Server-Side Grounded Gemini Advisor (`POST /api/summarize`, `POST /api/chat` with rate limits)
-    → SHA-256 Stamped 4-Page PDF (`pdfExporter.ts`) & Cited Markdown Export (`integrity.ts`)
+    → SHA-256 Stamped 4-Page PDF (`pdfExporter.ts` + `pdfSummaryPages.ts` + `pdfRiskAuditPages.ts`) & Cited Markdown Export (`briefExporter.ts` + `integrity.ts`)
 ```
 
 **Repository implementation layers**:
 - `africa-regulatory/*.md` — 54 country regulatory markdown dossiers + `_template.md` + `README.md`
-- `api/*.ts` & `server.ts` — Express server and Vercel serverless functions (`dossiers`, `playbooks`, `summarize`, `chat`, `health`)
+- `api/*.ts`, `server.ts`, & `server/*.ts` — Modular Express routers (`dossierRoutes.ts`, `aiAdvisorRoutes.ts`) and Vercel serverless functions (`dossiers`, `playbooks`, `summarize`, `chat`, `health`)
+- `src/hooks/useDossierStore.ts` — Coordinates IndexedDB hydration, live `/api/dossiers` sync, bundled fallback, and `.md` upload persistence
 - `src/lib/dossierParser.ts` — Line-indexed markdown table & section parser (no hardcoded country answers)
-- `src/lib/launchBrief.ts` — Corridor diff engine, Verify-First auditor, and SHA-256-stamped Markdown exporter
-- `src/lib/riskAndTimeline.ts` — Regulatory lead-time Gantt calculator, 2×2 risk matrix, and 3×3 Compliance Gap Heatmap
-- `src/lib/complianceCalendar.ts` & `src/lib/stakeholderMatrix.ts` — Deadline `.ics` generator and regulator engagement matrix with CSV export
+- `src/lib/launchBrief.ts`, `dossierAuditor.ts`, & `briefExporter.ts` — Corridor diff engine, Verify-First auditor, and SHA-256-stamped Markdown exporter
+- `src/lib/regulatoryTimeline.ts`, `riskMatrix.ts`, & `complianceGapHeatmap.ts` — Regulatory lead-time Gantt calculator, 2×2 risk matrix, and 3×3 Compliance Gap Heatmap (re-exported via `riskAndTimeline.ts`)
+- `src/lib/requiredDocuments.ts`, `founderPlaybook.ts`, & `securityAudit.ts` — Sector document pack, interactive launch checklist, and pre-launch security audit builders
+- `src/lib/complianceCalendar.ts` & `src/lib/stakeholderMatrix.ts` — Per-event and bulk RFC 5545 `.ics` generator and regulator engagement matrix with CSV export
 - `src/lib/offlineCache.ts` & `src/lib/syncAndConnectivity.ts` — IndexedDB persistence, sync status reporting, and offline connectivity guard
 - `src/lib/integrity.ts` & `src/lib/apiSecurity.ts` — Pure SHA-256 fingerprinting, CSV formula-injection neutralization, rate limiting, and input sanitization
 - `src/lib/launchBrief.test.ts` — `node:test` verification suite covering all 54 dossiers, auditors, heatmap, calendar, stakeholder CSV, integrity hashes, and API security

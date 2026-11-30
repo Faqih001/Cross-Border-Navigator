@@ -370,10 +370,26 @@ test('builds stakeholder matrix defaults, preserves custom contacts, and generat
 
   const ics = generateComplianceIcs(brief, events, new Date(Date.UTC(2026, 10, 29)));
   assert.match(ics, /^BEGIN:VCALENDAR/);
+  assert.match(ics, /CALSCALE:GREGORIAN/);
+  assert.match(ics, /METHOD:PUBLISH/);
   assert.match(ics, /BEGIN:VEVENT/);
+  assert.match(ics, /STATUS:CONFIRMED/);
+  assert.match(ics, /TRANSP:TRANSPARENT/);
   assert.match(ics, /BEGIN:VALARM/);
   assert.match(ics, /Zambia/);
   assert.match(ics, /END:VCALENDAR\r?\n?$/);
+
+  const encoder = new TextEncoder();
+  for (const line of ics.split('\r\n')) {
+    assert.ok(
+      encoder.encode(line).length <= 75,
+      `ICS line exceeded 75 octets (${encoder.encode(line).length}): ${line}`,
+    );
+  }
+
+  const singleIcs = generateComplianceIcs(brief, [events[0]], new Date(Date.UTC(2026, 10, 29)));
+  assert.equal((singleIcs.match(/BEGIN:VEVENT/g) || []).length, 1);
+  assert.equal((singleIcs.match(/END:VEVENT/g) || []).length, 1);
 });
 
 test('formats IndexedDB sync status states and offline connectivity guard unavailable features', () => {
