@@ -10,6 +10,7 @@ interface BriefOverviewStripProps {
   aiModel: string | null;
   aiLoading: boolean;
   aiError: string | null;
+  isOnline: boolean;
   onGenerateAiSummary: () => void;
   onInspectSource: (source: SourceRef) => void;
 }
@@ -20,6 +21,7 @@ export function BriefOverviewStrip({
   aiModel,
   aiLoading,
   aiError,
+  isOnline,
   onGenerateAiSummary,
   onInspectSource,
 }: BriefOverviewStripProps) {
@@ -124,15 +126,22 @@ export function BriefOverviewStrip({
           <button
             type="button"
             onClick={onGenerateAiSummary}
-            disabled={aiLoading}
-            className="no-print h-9 px-3.5 inline-flex items-center gap-2 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+            disabled={aiLoading || !isOnline}
+            title={!isOnline ? 'AI brief generation requires connectivity' : undefined}
+            className="no-print h-9 px-3.5 inline-flex items-center gap-2 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
           >
             {aiLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
             ) : (
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            <span>{aiSummary ? 'Regenerate AI Brief' : 'Generate AI Plain-Language Brief'}</span>
+            <span>
+              {!isOnline
+                ? 'AI Brief Unavailable Offline'
+                : aiSummary
+                  ? 'Regenerate AI Brief'
+                  : 'Generate AI Plain-Language Brief'}
+            </span>
           </button>
         </div>
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Send, Trash2, MessageSquare, Loader2, AlertCircle, Copy, Check } from 'lucide-react';
+import { X, Send, Trash2, MessageSquare, Loader2, AlertCircle, Copy, Check, WifiOff } from 'lucide-react';
 import { buildRequiredDocuments } from '../lib/founderPlaybook';
 import { LaunchBrief } from '../lib/types';
 import { FormattedAdvisorText } from './FormattedAdvisorText';
@@ -51,10 +51,11 @@ interface ChatMessage {
 interface AdvisorChatDrawerProps {
   isOpen: boolean;
   brief: LaunchBrief | null;
+  isOnline: boolean;
   onClose: () => void;
 }
 
-export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerProps) {
+export function AdvisorChatDrawer({ isOpen, brief, isOnline, onClose }: AdvisorChatDrawerProps) {
   const [selectedRole, setSelectedRole] = useState<ChatRoleKey>('general');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -68,6 +69,15 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
       threadEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [isOpen, messages, sending]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -135,6 +145,10 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
   const sendMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
     if (!trimmed || sending) return;
+    if (!isOnline) {
+      setError('You are currently offline. Reconnect to ask the AI Advisor.');
+      return;
+    }
 
     setError(null);
     const userMsg: ChatMessage = {
@@ -191,17 +205,20 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Gemini cross-border regulatory advisor chat"
-      className="no-print fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]"
+      aria-label="Ask AI Advisor modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-[2px]"
     >
-      <div className="w-full max-w-xl bg-white h-full border-l border-slate-200 flex flex-col shadow-xl">
+      <div className="w-full max-w-2xl h-[min(84vh,700px)] bg-white border border-slate-200 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <MessageSquare className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900 truncate">
-                Regulatory &amp; Launch Advisor
+                Ask AI Advisor — Regulatory &amp; Launch Chat
               </h2>
               <p className="text-xs text-slate-500 truncate">
                 {brief
@@ -266,6 +283,19 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
           <p className="text-[11px] text-slate-500">{activeRoleCfg.description}</p>
         </div>
 
+        {/* Offline Notice inside Modal */}
+        {!isOnline && (
+          <div
+            role="status"
+            className="px-5 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center gap-2 text-xs text-amber-950"
+          >
+            <WifiOff className="w-3.5 h-3.5 text-amber-800 shrink-0" aria-hidden="true" />
+            <span>
+              Offline mode active — AI Advisor queries require an internet connection.
+            </span>
+          </div>
+        )}
+
         {/* Scrollable Message Thread */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {messages.length === 0 ? (
@@ -279,8 +309,9 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
                   <button
                     key={prompt}
                     type="button"
+                    disabled={!isOnline}
                     onClick={() => sendMessage(prompt)}
-                    className="w-full text-left p-3 text-xs text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                    className="w-full text-left p-3 text-xs text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {prompt}
                   </button>
@@ -378,12 +409,17 @@ export function AdvisorChatDrawer({ isOpen, brief, onClose }: AdvisorChatDrawerP
                 sendMessage(input);
               }
             }}
-            placeholder="Ask about permits, documents, Verify-First flags, or tax setup..."
-            className="flex-1 p-2.5 border border-slate-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-700"
+            disabled={!isOnline}
+            placeholder={
+              isOnline
+                ? 'Ask about permits, documents, Verify-First flags, or tax setup...'
+                : 'Reconnect to ask the AI Advisor...'
+            }
+            className="flex-1 p-2.5 border border-slate-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:bg-slate-50 disabled:text-slate-400"
           />
           <button
             type="submit"
-            disabled={sending || !input.trim()}
+            disabled={!isOnline || sending || !input.trim()}
             aria-label="Send message"
             className="h-10 px-4 inline-flex items-center gap-1.5 text-xs font-medium text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg cursor-pointer disabled:opacity-50 shrink-0"
           >

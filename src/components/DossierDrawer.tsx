@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, FileCode2, Search } from 'lucide-react';
+import { X, FileCode2, Search, RefreshCw, Database, WifiOff, AlertTriangle } from 'lucide-react';
 import { CountryDossier, SourceRef, VerifyFlag } from '../lib/types';
+import { describeSyncStatus, SyncOrigin } from '../lib/syncAndConnectivity';
 
 interface DossierDrawerProps {
   isOpen: boolean;
@@ -10,6 +11,13 @@ interface DossierDrawerProps {
   targetFile?: string;
   highlightedSource: SourceRef | null;
   flags: VerifyFlag[];
+  lastServerSyncAt: string | null;
+  lastCachedAt: string | null;
+  syncOrigin: SyncOrigin | null;
+  isOnline: boolean;
+  isSyncing: boolean;
+  syncError: string | null;
+  onManualRefreshSync: () => void;
   onSelectFile: (fileName: string) => void;
   onClose: () => void;
 }
@@ -22,6 +30,13 @@ export function DossierDrawer({
   targetFile,
   highlightedSource,
   flags,
+  lastServerSyncAt,
+  lastCachedAt,
+  syncOrigin,
+  isOnline,
+  isSyncing,
+  syncError,
+  onManualRefreshSync,
   onSelectFile,
   onClose,
 }: DossierDrawerProps) {
@@ -80,6 +95,15 @@ export function DossierDrawer({
 
   if (!isOpen || !current) return null;
 
+  const syncStatus = describeSyncStatus({
+    lastServerSyncAt,
+    lastCachedAt,
+    syncOrigin,
+    isOnline,
+    isSyncing,
+    syncError,
+  });
+
   const lineFlags = new Map<number, VerifyFlag[]>();
   for (const f of flags) {
     if (f.source.file === current.fileName) {
@@ -122,6 +146,64 @@ export function DossierDrawer({
             className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* IndexedDB & Server Sync Status Bar */}
+        <div
+          aria-label="IndexedDB synchronization status"
+          className={`px-6 py-2.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
+            syncStatus.state === 'error' || syncStatus.state === 'offline'
+              ? 'bg-amber-50/70 text-amber-950'
+              : 'bg-white text-slate-700'
+          }`}
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            {syncStatus.state === 'offline' ? (
+              <WifiOff className="w-3.5 h-3.5 text-amber-800 shrink-0 mt-0.5" aria-hidden="true" />
+            ) : syncStatus.state === 'error' ? (
+              <AlertTriangle
+                className="w-3.5 h-3.5 text-amber-800 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+            ) : (
+              <Database
+                className="w-3.5 h-3.5 text-emerald-800 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+            )}
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-semibold text-slate-900">Sync Status:</span>
+                <span
+                  className={
+                    syncStatus.state === 'synced'
+                      ? 'font-medium text-emerald-900'
+                      : syncStatus.state === 'offline' || syncStatus.state === 'error'
+                        ? 'font-medium text-amber-900'
+                        : 'font-medium text-slate-700'
+                  }
+                >
+                  {syncStatus.headline}
+                </span>
+              </div>
+              <p className="text-[11px] font-mono tabular-nums text-slate-500 truncate">
+                {syncStatus.detail}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onManualRefreshSync}
+            disabled={isSyncing}
+            className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200/80 border border-slate-300 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>{isSyncing ? 'Syncing...' : 'Manually Refresh Sync'}</span>
           </button>
         </div>
 

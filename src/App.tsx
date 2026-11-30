@@ -16,6 +16,7 @@ import {
   X,
   MapPinned,
   FileDown,
+  MessageSquare,
 } from 'lucide-react';
 import { parseDossierMarkdown } from './lib/dossierParser';
 import { buildLaunchBrief, exportBriefToMarkdown } from './lib/launchBrief';
@@ -44,7 +45,9 @@ import { ComplianceCalendar } from './components/ComplianceCalendar';
 import { RiskAssessmentView } from './components/RiskAssessmentView';
 import { ExpansionStrategyMap } from './components/ExpansionStrategyMap';
 import { BrandMark } from './components/BrandMark';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
+import { PWAInstallButton, useOnlineStatus } from './components/PWAControls';
+import { OfflineConnectivityGuard } from './components/OfflineConnectivityGuard';
+import { SyncOrigin } from './lib/syncAndConnectivity';
 
 interface RawDossierPayload {
   fileName: string;
@@ -113,13 +116,24 @@ export default function App() {
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const isOnline = useOnlineStatus();
   const [usingOfflineCache, setUsingOfflineCache] = useState(false);
   const [offlineCachedAt, setOfflineCachedAt] = useState<string | null>(null);
+  const [lastServerSyncAt, setLastServerSyncAt] = useState<string | null>(null);
+  const [syncOrigin, setSyncOrigin] = useState<SyncOrigin | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const previousRouteKeyRef = useRef<string | null>(null);
 
   const fetchDiskDossiers = useCallback(async (isManualRefresh = false) => {
     try {
+      setSyncError(null);
+
+      if (isManualRefresh && typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSyncError('Device is offline — server sync requires internet connectivity.');
+        return;
+      }
+
       if (isManualRefresh) {
         setRefreshing(true);
       } else {
@@ -136,6 +150,8 @@ export default function App() {
         if (cachedDossiers && cachedDossiers.dossiers.length > 0) {
           setDossiers(cachedDossiers.dossiers);
           setOfflineCachedAt(cachedDossiers.cachedAt);
+          setLastServerSyncAt(cachedDossiers.lastServerSyncAt ?? null);
+          setSyncOrigin(cachedDossiers.syncOrigin ?? 'cache');
           setLoading(false);
         }
         if (cachedBrief && typeof window !== 'undefined') {
@@ -154,6 +170,9 @@ export default function App() {
 
       let parsed: CountryDossier[] = [];
       let loadedFromServer = false;
+      let resolvedOrigin: SyncOrigin = 'cache';
+      let serverSyncIso: string | null = null;
+      let networkFetchFailed = false;
 
       try {
         const res = await fetch('/api/dossiers');
@@ -165,10 +184,12 @@ export default function App() {
               .map((item) => parseDossierMarkdown(item.rawMarkdown, item.fileName))
               .sort((a, b) => a.countryName.localeCompare(b.countryName));
             loadedFromServer = true;
+            resolvedOrigin = 'server';
+            serverSyncIso = new Date().toISOString();
           }
         }
       } catch {
-        // Network error / offline — fall through to IndexedDB / bundled fallback
+        networkFetchFailed = true;
       }
 
       if (!loadedFromServer) {
@@ -178,7 +199,12 @@ export default function App() {
           setDossiers((prev) => (prev.length > 0 ? prev : cached.dossiers));
           setUsingOfflineCache(true);
           setOfflineCachedAt(cached.cachedAt);
+          setLastServerSyncAt(cached.lastServerSyncAt ?? null);
+          setSyncOrigin(cached.syncOrigin ?? 'cache');
           setLoadError(null);
+          if (isManualRefresh) {
+            setSyncError('Device is offline — local IndexedDB cache preserved.');
+          }
           return;
         }
 
@@ -187,20 +213,35 @@ export default function App() {
           parsed = bundled
             .map((item) => parseDossierMarkdown(item.rawMarkdown, item.fileName))
             .sort((a, b) => a.countryName.localeCompare(b.countryName));
+          resolvedOrigin = 'bundle';
           setUsingOfflineCache(isOffline);
           setOfflineCachedAt(new Date().toISOString());
+          setSyncOrigin('bundle');
+          if (cached?.lastServerSyncAt) {
+            setLastServerSyncAt(cached.lastServerSyncAt);
+          }
+          if (isManualRefresh && networkFetchFailed) {
+            setSyncError('Unable to reach server /api/dossiers — bundled snapshot retained.');
+          }
         } else if (cached && cached.dossiers.length > 0) {
           setDossiers((prev) => (prev.length > 0 ? prev : cached.dossiers));
           setUsingOfflineCache(true);
           setOfflineCachedAt(cached.cachedAt);
+          setLastServerSyncAt(cached.lastServerSyncAt ?? null);
+          setSyncOrigin(cached.syncOrigin ?? 'cache');
           setLoadError(null);
+          if (isManualRefresh) {
+            setSyncError('Unable to reach server — serving local IndexedDB cache.');
+          }
           return;
         } else {
           throw new Error('Unable to load dossier files from /api/dossiers, cache, or bundle.');
         }
       } else {
         setUsingOfflineCache(false);
-        setOfflineCachedAt(new Date().toISOString());
+        setOfflineCachedAt(serverSyncIso);
+        setLastServerSyncAt(serverSyncIso);
+        setSyncOrigin('server');
       }
 
       setDossiers((prev) => {
@@ -209,7 +250,15 @@ export default function App() {
         const merged = [...parsed, ...customOnly].sort((a, b) =>
           a.countryName.localeCompare(b.countryName),
         );
-        void cacheParsedDossiers(merged);
+        void cacheParsedDossiers(merged, {
+          syncOrigin: resolvedOrigin,
+          lastServerSyncAt: serverSyncIso,
+        }).then((savedMeta) => {
+          setOfflineCachedAt(savedMeta.cachedAt);
+          if (savedMeta.lastServerSyncAt) {
+            setLastServerSyncAt(savedMeta.lastServerSyncAt);
+          }
+        });
         return merged;
       });
 
@@ -725,6 +774,12 @@ export default function App() {
           )}
         </div>
 
+        {/* Offline Connectivity Guard */}
+        <OfflineConnectivityGuard
+          lastServerSyncAt={lastServerSyncAt}
+          lastCachedAt={offlineCachedAt}
+        />
+
         {/* Workspace Route & Sector Controls */}
         <RouteControlBar
           dossiers={dossiers}
@@ -737,7 +792,6 @@ export default function App() {
           onSectorChange={setSector}
           onOpenImport={() => setImportOpen(true)}
           onRefreshDisk={() => fetchDiskDossiers(true)}
-          onOpenChat={() => setChatOpen(true)}
           isRefreshing={refreshing}
         />
 
@@ -868,13 +922,13 @@ export default function App() {
           </div>
         ) : brief ? (
           <>
-            {usingOfflineCache && (
+            {usingOfflineCache && isOnline && (
               <div
                 role="status"
                 className="no-print bg-amber-50 border border-amber-200 rounded-xl px-5 py-3 text-xs text-amber-950"
               >
                 Serving cached dossier data and last generated brief from IndexedDB
-                {offlineCachedAt ? ` (last synced ${new Date(offlineCachedAt).toLocaleString()})` : ''}. AI chat &amp; live summary require connectivity.
+                {offlineCachedAt ? ` (last synced ${new Date(offlineCachedAt).toLocaleString()})` : ''}.
               </div>
             )}
 
@@ -895,6 +949,7 @@ export default function App() {
                   aiModel={aiModel}
                   aiLoading={aiLoading}
                   aiError={aiError}
+                  isOnline={isOnline}
                   onGenerateAiSummary={handleGenerateAiSummary}
                   onInspectSource={handleInspectSource}
                 />
@@ -1001,6 +1056,13 @@ export default function App() {
         targetFile={targetDossier?.fileName}
         highlightedSource={highlightedSource}
         flags={brief?.verifyFlags || []}
+        lastServerSyncAt={lastServerSyncAt}
+        lastCachedAt={offlineCachedAt}
+        syncOrigin={syncOrigin}
+        isOnline={isOnline}
+        isSyncing={refreshing}
+        syncError={syncError}
+        onManualRefreshSync={() => fetchDiskDossiers(true)}
         onSelectFile={(file) => {
           setDrawerFile(file);
           setHighlightedSource(null);
@@ -1028,10 +1090,22 @@ export default function App() {
       <AdvisorChatDrawer
         isOpen={chatOpen}
         brief={brief}
+        isOnline={isOnline}
         onClose={() => setChatOpen(false)}
       />
 
-      <OfflineIndicator />
+      {/* Floating Ask AI Advisor Chatbot Button */}
+      <button
+        type="button"
+        onClick={() => setChatOpen(true)}
+        aria-label="Ask AI Advisor"
+        aria-haspopup="dialog"
+        aria-expanded={chatOpen}
+        className="no-print fixed bottom-5 right-5 z-40 h-11 px-4 inline-flex items-center gap-2 text-xs font-semibold text-white bg-slate-900 hover:bg-emerald-900 rounded-xl shadow-lg border border-slate-700/80 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+      >
+        <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>Ask AI Advisor</span>
+      </button>
     </div>
   );
 }

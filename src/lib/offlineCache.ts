@@ -1,9 +1,12 @@
 import { CountryDossier, LaunchBrief, SectorName } from './types';
+import type { SyncOrigin } from './syncAndConnectivity';
 
 export interface CachedDossiersRecord {
   key: 'all-dossiers';
   dossiers: CountryDossier[];
   cachedAt: string;
+  lastServerSyncAt: string | null;
+  syncOrigin: SyncOrigin;
 }
 
 export interface CachedLaunchBriefRecord {
@@ -47,9 +50,33 @@ function openOfflineDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function cacheParsedDossiers(dossiers: CountryDossier[]): Promise<void> {
-  if (!hasIndexedDB() || dossiers.length === 0) return;
+export async function cacheParsedDossiers(
+  dossiers: CountryDossier[],
+  meta?: {
+    syncOrigin?: SyncOrigin;
+    lastServerSyncAt?: string | null;
+  },
+): Promise<{ cachedAt: string; lastServerSyncAt: string | null; syncOrigin: SyncOrigin }> {
+  const nowIso = new Date().toISOString();
+  const syncOrigin: SyncOrigin = meta?.syncOrigin ?? 'cache';
+  let resolvedLastServerSyncAt = meta?.lastServerSyncAt ?? null;
+
+  if (!hasIndexedDB() || dossiers.length === 0) {
+    return {
+      cachedAt: nowIso,
+      lastServerSyncAt: resolvedLastServerSyncAt,
+      syncOrigin,
+    };
+  }
+
   try {
+    if (resolvedLastServerSyncAt === null) {
+      const existing = await readCachedDossiers();
+      if (existing?.lastServerSyncAt) {
+        resolvedLastServerSyncAt = existing.lastServerSyncAt;
+      }
+    }
+
     const db = await openOfflineDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_DOSSIERS, 'readwrite');
@@ -57,7 +84,9 @@ export async function cacheParsedDossiers(dossiers: CountryDossier[]): Promise<v
       const record: CachedDossiersRecord = {
         key: 'all-dossiers',
         dossiers,
-        cachedAt: new Date().toISOString(),
+        cachedAt: nowIso,
+        lastServerSyncAt: resolvedLastServerSyncAt,
+        syncOrigin,
       };
       store.put(record);
       tx.oncomplete = () => resolve();
@@ -67,6 +96,12 @@ export async function cacheParsedDossiers(dossiers: CountryDossier[]): Promise<v
   } catch {
     // Graceful no-op in restricted browser modes
   }
+
+  return {
+    cachedAt: nowIso,
+    lastServerSyncAt: resolvedLastServerSyncAt,
+    syncOrigin,
+  };
 }
 
 export async function readCachedDossiers(): Promise<CachedDossiersRecord | null> {

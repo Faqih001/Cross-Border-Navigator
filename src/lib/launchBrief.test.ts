@@ -29,6 +29,7 @@ import {
   mergeStakeholdersWithDefaults,
 } from './stakeholderMatrix';
 import { buildComplianceCalendar, generateComplianceIcs } from './complianceCalendar';
+import { describeSyncStatus, getConnectivityGuardState } from './syncAndConnectivity';
 
 const dossierDir = path.resolve(process.cwd(), 'africa-regulatory');
 const tanzaniaRaw = fs.readFileSync(path.join(dossierDir, 'tanzania.md'), 'utf-8');
@@ -366,6 +367,51 @@ test('builds stakeholder matrix defaults, preserves custom contacts, and generat
   assert.match(ics, /BEGIN:VALARM/);
   assert.match(ics, /Zambia/);
   assert.match(ics, /END:VCALENDAR\r?\n?$/);
+});
+
+test('formats IndexedDB sync status states and offline connectivity guard unavailable features', () => {
+  const synced = describeSyncStatus({
+    lastServerSyncAt: '2026-11-30T10:15:00.000Z',
+    lastCachedAt: '2026-11-30T10:15:00.000Z',
+    syncOrigin: 'server',
+    isOnline: true,
+    isSyncing: false,
+    syncError: null,
+  });
+  assert.equal(synced.state, 'synced');
+  assert.match(synced.headline, /synchronized with server/i);
+  assert.match(synced.detail, /Last server sync:/i);
+
+  const syncing = describeSyncStatus({
+    lastServerSyncAt: '2026-11-30T10:15:00.000Z',
+    lastCachedAt: '2026-11-30T10:15:00.000Z',
+    syncOrigin: 'server',
+    isOnline: true,
+    isSyncing: true,
+    syncError: null,
+  });
+  assert.equal(syncing.state, 'syncing');
+
+  const offlineStatus = describeSyncStatus({
+    lastServerSyncAt: '2026-11-30T10:15:00.000Z',
+    lastCachedAt: '2026-11-30T10:15:00.000Z',
+    syncOrigin: 'server',
+    isOnline: false,
+    isSyncing: false,
+    syncError: null,
+  });
+  assert.equal(offlineStatus.state, 'offline');
+  assert.match(offlineStatus.headline, /IndexedDB/i);
+
+  const offlineGuard = getConnectivityGuardState(false);
+  assert.equal(offlineGuard.isOffline, true);
+  assert.ok(offlineGuard.unavailableFeatures.some((f) => /AI Generation/i.test(f.label)));
+  assert.ok(offlineGuard.unavailableFeatures.some((f) => /External API Syncing/i.test(f.label)));
+  assert.ok(offlineGuard.availableFeatures.some((f) => /IndexedDB/i.test(f)));
+
+  const onlineGuard = getConnectivityGuardState(true);
+  assert.equal(onlineGuard.isOffline, false);
+  assert.equal(onlineGuard.unavailableFeatures.length, 0);
 });
 
 

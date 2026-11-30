@@ -1,4 +1,4 @@
-import { ArrowLeftRight, FolderUp, RefreshCw, MessageSquare } from 'lucide-react';
+import { ArrowLeftRight, FolderUp, RefreshCw } from 'lucide-react';
 import { CountryDossier, SECTORS, SectorName } from '../lib/types';
 import { CountryDropdown } from './CountryDropdown';
 import { PWAInstallButton } from './PWAControls';
@@ -14,7 +14,6 @@ interface RouteControlBarProps {
   onSectorChange: (sector: SectorName) => void;
   onOpenImport: () => void;
   onRefreshDisk: () => void;
-  onOpenChat: () => void;
   isRefreshing: boolean;
 }
 
@@ -29,7 +28,6 @@ export function RouteControlBar({
   onSectorChange,
   onOpenImport,
   onRefreshDisk,
-  onOpenChat,
   isRefreshing,
 }: RouteControlBarProps) {
   return (
@@ -93,15 +91,6 @@ export function RouteControlBar({
           </button>
 
           <PWAInstallButton />
-
-          <button
-            type="button"
-            onClick={onOpenChat}
-            className="h-10 px-3.5 inline-flex items-center gap-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-          >
-            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Ask AI Advisor</span>
-          </button>
         </div>
       </div>
 
